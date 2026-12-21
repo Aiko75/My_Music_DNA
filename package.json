@@ -1,0 +1,27 @@
+{
+  "name": "my-music-dna",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/api"
+  ],
+  "scripts": {
+    "dev:api": "npm run dev -w @music-dna/api",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "db:validate": "prisma validate --config prisma.config.ts",
+    "db:migrate:prepare": "prisma migrate dev --config prisma.config.ts --name init --create-only",
+    "db:migrate": "prisma migrate dev --config prisma.config.ts",
+    "db:generate": "prisma generate --config prisma.config.ts",
+    "test:api": "npm run test -w @music-dna/api"
+  },
+  "type": "module",
+  "devDependencies": {
+    "dotenv": "18.0.10",
+    "prisma": "7.10.1"
+  },
+  "overrides": {
+    "@prisma/config@7.10.1": {
+      "effect": "3.22.1"
+    }
+  }
+}
