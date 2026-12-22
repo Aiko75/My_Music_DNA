@@ -1,6 +1,6 @@
-# My Music DNA — Express + Prisma starter (Task 3.5)
+# My Music DNA — M1 Foundation
 
-**Task 2.6 đang thực hiện.** Prisma đã xác nhận schema hợp lệ. Chưa tạo hay áp dụng migration, chưa kiểm thử ràng buộc trên PostgreSQL. API vẫn là bản nháp.
+**Database và Backend Foundation đã kiểm chứng trên Windows.** Migration đã áp dụng trên dev, test và replay. Cả 28 ca database và 12 ca API đạt. Task 4 chờ Nhân review foundation.
 
 Đọc `AGENTS.md` và [checkpoint M1](docs/M1-CHECKPOINT.md) để biết điểm dừng và cách bật PostgreSQL.
 
@@ -8,7 +8,7 @@
 
 - apps/api/src/app.ts: tạo Express Application; JSON parser giới hạn 100kb, GET / smoke test, 404 và error handler.
 - apps/api/src/shared/validate-input.ts: runtime validation bằng Zod; shared/app-error.ts: mã lỗi và thông báo công khai.
-- apps/api/tests/foundation.test.ts: 12 test độc lập với DB, chưa chạy.
+- apps/api/tests/foundation.test.ts: 12 test độc lập với DB, đã chạy đạt tại Task 3.6.
 - apps/api/src/shared/logger.ts, middleware/request-logger.ts: JSON log mức debug/info/warn/error, request ID do server tạo và route template. Không log raw URL, query, body, headers, credential hay raw error.
 - apps/api/src/health/routes.ts: /health/live và /health/ready (SELECT 1 qua Prisma khi chạy server; nếu thiếu/không kết nối DB trả 503).
 - apps/api/src/server.ts: đọc cấu hình, thử kết nối DB, mở HTTP Server local, đóng HTTP/DB khi dừng.
@@ -17,7 +17,7 @@
 - prisma.config.ts: cấu hình CLI migration, tách connection URL migration và runtime.
 - database/prisma/schema.prisma: 11 model M1 từ Task 2.3; chỉ bổ sung tùy chọn ESM/đuôi import cho tsx.
 - database/preparation/m1-constraints.sql: SQL nháp Task 2.4. **Không phải migration đã áp dụng.**
-- tests/fixtures/m1-fixtures.sql, docs/m1-database-test-plan.md: dữ liệu và test plan Task 2.5, chưa chạy.
+- tests/fixtures/m1-fixtures.sql, docs/m1-database-test-plan.md: dữ liệu và test plan đã dùng trong Task 2.6.
 
 ## Môi trường Windows đã kiểm chứng
 
@@ -26,32 +26,12 @@
 
 PostgreSQL 18.7 chỉ nghe tại 127.0.0.1:5433, khởi động thủ công. pgAdmin 4 Desktop 9.20 dùng hồ sơ quản trị riêng của tài khoản Windows.
 
-## Các bước tiếp theo khi từng task được duyệt
+## Database Foundation
 
-Các bước 3–7 dưới đây là tài liệu tham khảo. Theo thứ tự trong checkpoint, hoàn thành kiểm chứng database ở Task 2.6 trước khi chạy kiểm thử API ở Task 3.6.
-
-3. Chuẩn bị DB phát triển cô lập và hai role: migration (quản lý schema, đủ quyền shadow DB theo cấu hình Prisma); runtime (quyền tối thiểu cho API, không DDL/TRUNCATE/disable triggers). Khi cấp quyền, không cấp runtime role quyền sở hữu schema; dùng dữ liệu giả lập cho đến khi xác thực/bảo vệ phù hợp. Chưa có script phân quyền chính thức, xác minh ở Task 6. Nếu cần shadow database riêng, cấu hình đường dẫn kết nối sau khi kiểm tra môi trường. Không dùng credential superuser cho server.
-4. Copy .env.example thành .env, thay placeholder bằng thông tin DB local thật. Root CLI dùng MIGRATION_DATABASE_URL; API dùng DATABASE_URL. Không commit .env, không log secret và không mở DB/API ra mạng.
-
-```powershell
-Copy-Item .env.example .env
-npm run db:validate
-npm run db:migrate:prepare
-```
-
-5. Review file migration.sql được sinh trong database/prisma/migrations. Bổ sung nội dung Custom SQL trong database/preparation/m1-constraints.sql vào migration chưa áp dụng sau khi phần CREATE TABLE đã xuất hiện. Không chạy patch hai lần. Kiểm tra lại constraint, trigger, cách tạo singleton và quyền. Sau đó:
-
-```powershell
-npm run db:migrate
-npm run db:generate
-npm run typecheck
-npm run test:api
-npm run dev:api
-```
-
-6. Ở cửa sổ PowerShell khác, gọi `Invoke-RestMethod -Uri http://127.0.0.1:3001/` (hoặc port đã đổi). HTTP 200 và JSON service=my-music-dna-api, status=ok. Startup chạy SELECT 1 qua runtime URL trước khi listen. Dừng bằng Ctrl+C và kiểm tra process DB/HTTP đóng. Thử lỗi DATABASE_URL, API_PORT, DB không hoạt động, runtime credentials sai, port trùng; kỳ vọng lỗi an toàn và không mở server khi DB/config lỗi.
-
-7. Chạy các ca Task 2.6 trên database riêng music_dna_m1_test (không phải dev DB). Đặt migration/runtime URL phù hợp và không trộn DB. Thực hiện theo docs/m1-database-test-plan.md. Không dùng lịch sử nghe nhạc cá nhân tại bước này.
+- `prisma.config.ts` dùng tài khoản migrator, kiểm tra đích local và giữ shadow riêng. Backend đọc `DATABASE_URL` với tài khoản runtime. `.env.example` mô tả các biến cần khai báo, còn `.env` thật được Git bỏ qua.
+- Migration `0001_m1_foundation` chứa DDL Prisma và SQL bổ sung. Giữ nguyên file migration đã áp dụng. Review SQL của mỗi migration mới để giữ các constraint và trigger bổ sung.
+- Áp dụng quyền runtime bằng `database/preparation/m1-runtime-grants.sql` sau khi schema tồn tại. Quyền áp dụng riêng theo database. Runtime không đọc được lịch sử migration hay TRUNCATE dữ liệu.
+- [Test plan](docs/m1-database-test-plan.md) và [checkpoint](docs/M1-CHECKPOINT.md) ghi bằng chứng kiểm thử và cách chạy lại. Chỉ dùng fixture tổng hợp trên database test riêng.
 
 ## Quyết định và giới hạn kỹ thuật
 
@@ -77,4 +57,4 @@ npm run dev:api
 - npm run test:api: 12 test tự động đã soạn, chưa thực thi với dependencies thật. Test readiness dùng hàm DB giả lập, không chứng minh PostgreSQL thật sẵn sàng.
 - Task 3.6 trên Windows: chạy typecheck/test, startup, GET root/live/ready, thử DB mất kết nối sau startup, xác nhận log không lộ secret, request ID trùng với error response, dừng server; ghi kết quả.
 
-Kiểm chứng ở Tablet Mode: đã chạy thử trực tiếp các hàm thuần logger và readiness trên Node 24 với DB giả lập (lọc level/trường, ready/unavailable, timeout và chia sẻ pending query) — đạt. Chưa chạy 12 test suite Express, chưa typecheck toàn bộ, chưa truy vấn DB thật.
+Kiểm chứng Task 3.6 trên Windows: `npm run typecheck` và `npm run test:api` đạt. Smoke test dùng PostgreSQL test qua proxy localhost. Khi ngắt riêng đường kết nối này, readiness trả 503, liveness giữ 200. Readiness phục hồi về 200 khi nối lại. Xem giới hạn và kết quả lỗi khởi động trong checkpoint.

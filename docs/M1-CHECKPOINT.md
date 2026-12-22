@@ -1,6 +1,6 @@
 # M1 — Bàn giao Tablet → Laptop / Codex Local
 **Ngày:** 21/12/2026
-**Trạng thái:** M0 Accepted. M1 đang thực hiện. Task 1 Verified. Task 2.6 đã kiểm tra schema, dừng trước migration.
+**Trạng thái:** M0 Accepted. M1 đang thực hiện. Task 1, 2.6 và 3.6 Verified. Task 4 đang chuẩn bị, chờ chốt vai trò FastAPI.
 **Owner:** Nhân. Chat 03 Backend Development điều phối kỹ thuật; HQ nghiệm thu milestone.
 **Nền tảng:** Codex Local là coding agent chính; Antigravity tùy chọn. Một repository.
 
@@ -9,15 +9,45 @@
 |---|---|---|
 | 1 Project Setup & Monorepo | Complete | 1.1–1.7 Verified. Đã hoàn thành Local Setup |
 | 2.1–2.5 Database Foundation | Draft ready | 11 model, SQL ràng buộc, fixture và 36 kịch bản |
-| 2.6 Database Verification | In progress | Prisma validate đạt. DB-01–28 chưa chạy. INT-01–08 để sau |
-| 3.1–3.5 Express Foundation | Draft ready | 12 test Express chưa chạy; static syntax checks; smoke pure functions logger/readiness đã pass với DB giả lập trên Node 24 |
-| 3.6 Backend Verification | Ready sau Task 2.6 | Not run |
-| 4 Core Business Logic & API | Not started | Không bắt đầu cho đến khi foundation đã review |
+| 2.6 Database Verification | Verified | Migration dev/test/replay, generate và 28/28 DB tests đạt. INT-01–08 để sau |
+| 3.1–3.5 Express Foundation | Complete | App, config, logger, error handler và health routes đã được kiểm tra ở Task 3.6 |
+| 3.6 Backend Verification | Verified | Typecheck, 12/12 test và smoke test PostgreSQL local đạt |
+| 4 Core Business Logic & API | Planning | Đề xuất FastAPI làm backend chính. Chờ duyệt phạm vi chuyển đổi baseline |
 | 5 Integrity & Job Runner | Not started | Giữ scope nền tảng M1 |
 | 6 Privacy, Reliability & Backup | Not started | Gate trước dữ liệu thật |
 | 7 Integration & HQ Handoff | Not started | HQ nghiệm thu M1 sau kiểm chứng |
 
-Đã có dependencies và package-lock.json. Chưa generate Prisma Client, tạo migration, cấu hình .env hoặc kiểm chứng foundation trên DB thật.
+Đã có dependencies, lockfile, Prisma Client sinh từ schema và .env local được Git ignore.
+
+### Laptop — Task 3.6 Verified và review foundation
+
+- Node 24.24.0, Prisma 7.10.1, PostgreSQL 18.7. `npm run typecheck` exit 0. `npm run test:api` đạt 12/12.
+- Smoke test chạy server thật bằng runtime role trên database test và proxy localhost riêng. Root, live và ready trả 200. Ngắt kết nối cho ready 503 và live 200, nối lại cho ready 200. Request ID trong response khớp log, query đánh dấu và request ID do client gửi không xuất hiện trong log.
+- DATABASE_URL sai định dạng, API_PORT=0, mật khẩu sai, DB mất kết nối lúc khởi động và cổng HTTP đã bị chiếm đều thoát mã 1 và log event phù hợp. Ca shutdown kích hoạt handler SIGINT bên trong tiến trình qua IPC, log kết thúc, mã thoát 0 và HTTP socket đóng. Chưa thử thao tác Ctrl+C vật lý. Lần chạy harness đầu treo ở cơ chế IPC cho ca lỗi startup. Lần chạy lại dùng tiến trình riêng không IPC cho nhóm đó và đạt.
+- Task 1 xác nhận môi trường local và cài lại dependencies theo lockfile. Task 2.6 xác nhận schema, constraint, phân quyền và migration tái dựng. Task 3.6 xác nhận lớp HTTP và kết nối runtime. Readiness dùng SELECT 1. Nó chỉ phản ánh khả năng kết nối DB, không xác minh schema hay thực hiện nghiệp vụ.
+- Giới hạn còn lại: timeout readiness không hủy truy vấn, shutdown chưa có thời hạn drain cứng. INT-01–08, runner, backup/restore và dữ liệu thật vẫn thuộc các gate của M1. Dừng chờ Nhân review trước Task 4. Chỉ sửa tài liệu trong Task 3.6. Không commit/push.
+
+### Laptop — Task 2.6 Verified
+
+- PostgreSQL 18.7, Node 24.24.0, Prisma 7.10.1. `prisma validate`, `migrate deploy` và `generate` đạt. Migration `0001_m1_foundation` gộp 11 bảng và Custom SQL trong một transaction. Áp dụng vào `music_dna_m1_test`, `music_dna_m1_replay` và sau kiểm thử là `music_dna_dev`.
+- `tsx tests/m1-database-verification.ts --resume-fixture` báo 28/28 PASS. Run đầu nạp fixture thành công và xác nhận DB-01–14. DB-15 trả SQLSTATE 23001 (RESTRICT), nên sửa kỳ vọng test rồi chạy lại. Không sửa constraint để test pass.
+- Prisma so lịch sử migration qua shadow với cả test và dev, đều báo No difference detected. DB-28 so catalog gồm columns, indexes, constraints, triggers, functions và enums trên replay và test, rồi chạy lại một số ca âm.
+- Dev không có fixture, data_state version 0. Test giữ fixture và thay đổi đã commit của DB-27 ở version 2. Replay giữ schema rỗng với version 0. Để chạy lại đầy đủ, chuẩn bị test database trống đúng tên theo guard sau khi Nhân duyệt cách xử lý dữ liệu test hiện có.
+- Runtime dev/test có quyền DML được khai báo riêng. Thử DB-25 xác nhận runtime không TRUNCATE, ALTER, DELETE data_state hoặc SELECT _prisma_migrations. Hai database test và replay còn giữ để review. .env không được stage, không in secret.
+- Next: review migration, runner và quyền runtime cùng Nhân, sau đó chỉ mở Task 3.6 khi được duyệt. Chưa chạy API, typecheck hay 8 ca INT. Không commit/push.
+
+### Laptop — Task 2.6.3 Database isolation Verified
+
+- Đã tạo `music_dna_dev`, `music_dna_m1_test`, `music_dna_shadow` trên cluster local ở 127.0.0.1:5433. Migrator sở hữu cả ba. Đã thu hồi quyền mặc định của PUBLIC trên ba database dự án và quyền USAGE/CREATE của PUBLIC trên schema public.
+- Kiểm chứng bằng kết nối thực: migrator có CREATE trên schema public của cả ba. Runtime kết nối được dev/test và có USAGE nhưng không có CREATE trên schema public. Kết nối runtime vào shadow bị từ chối. Quyền từng bảng sẽ xét sau migration.
+- Nhân đã duyệt gộp quyền tạo, review và áp dụng migration local. Kết quả triển khai nằm ở mục Task 2.6 Verified.
+
+### Laptop — Task 2.6.3a Verified
+
+- Nhân đã duyệt tách dev/test/shadow, hai role riêng, migrator sở hữu ba database dự án và runtime bị chặn ở shadow. Bước này chỉ chuẩn bị SQL tạo role tại `database/preparation/m1-create-roles.sql`.
+- Sau khi Nhân duyệt, đã bật cluster local và xác minh data_directory trước khi chạy SQL. Hai role được tạo trong cùng transaction. Mật khẩu riêng được lưu bằng DPAPI ngoài repo. Do psql \password chờ nhập tương tác, đã đặt mật khẩu qua stdin riêng với ghi câu lệnh tắt trong phiên.
+- Cả hai role đăng nhập được vào DB mặc định postgres qua localhost:5433. Đã xác nhận SCRAM, LOGIN bật, không có membership và mọi quyền cấp cluster nêu trong SQL đều tắt. Quyền CONNECT mặc định trên postgres chưa thay đổi.
+- Tại thời điểm kết thúc 2.6.3a, chưa tạo database, cấp quyền đối tượng, sửa .env hay chạy migration. Giữ nguyên Git index.
 
 ### Laptop — Task 2.6 kiểm tra trước migration
 
@@ -86,7 +116,7 @@ Các file Project chính thức được duyệt nằm ngoài repo (ChatGPT Proj
 
 ## 2. Phạm vi đã duyệt và đề xuất chuẩn bị
 - Windows, local/native development; Docker không bắt buộc.
-- Monorepo npm Workspaces, TypeScript đã chốt, Express Modular Monolith theo nghiệp vụ (feature-first); Next.js/Python runtime các giai đoạn phù hợp; FastAPI vẫn Proposed; hosting để sau.
+- Baseline đã kiểm chứng dùng npm Workspaces, TypeScript/Express theo nghiệp vụ và PostgreSQL/Prisma. Nhân đã chốt dùng FastAPI trong dự án khi mở Task 4. Vai trò cụ thể và tác động lên baseline đang chờ xác nhận. Hosting để sau.
 - PostgreSQL 18.x / Prisma 7.x / Node 22 hoặc 24 LTS là hướng đã chọn, kiểm tra phiên bản tương thích cụ thể. Express 5, Zod 4, tsx 4, TypeScript 5 là hướng setup đã đề xuất, cần pin sau verify.
 - 11 thực thể logic: works, recordings, artists, work_artists, recording_artists, provider_contents, metadata_sources, catalog_provenance, jobs, import_jobs, data_state. Provenance R-04/DB-50 provisional. UUID, composite key, snake_case DB/camelCase Prisma, Date vs Instant, enum/Text validation đã thảo luận.
 - Không unique Work/Artist name; Provider Content unique provider + external ID; một Recording có nhiều Content; liên kết unresolved giữ được; Work-level preference độc lập history (M2).
@@ -105,8 +135,7 @@ Không khởi tạo lại repo. Xem mục 1.6 để bật PostgreSQL thủ công
 - Sửa lỗi quan sát được và review tác động thay đổi baseline với Nhân. Không làm suy yếu constraint để pass.
 
 ### Task 3.6 — Backend
-- Chạy `npm run typecheck` (sau generate), `npm run test:api`; record kết quả 12 tests hiện có.
-- Chạy Express local + DB được cấp quyền phù hợp. Check GET /, /health/live, /health/ready; lỗi config/DB/port; readiness khi DB mất kết nối sau khi API khởi động (chỉ DB thử nghiệm, không dừng dịch vụ dùng chung); request ID/error/log privacy, shutdown.
+- Đã kiểm chứng. Xem bằng chứng và review foundation ở mục Task 3.6 Verified. Task 4 chờ Nhân đồng ý.
 - Xác nhận diff, nguyên nhân lỗi/fix, test rerun. Kết thúc bằng review foundation và đề xuất bước tiếp; **chưa triển khai Task 4**.
 
 ## 4. Understanding Progress
