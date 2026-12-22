@@ -1,6 +1,6 @@
 # My Music DNA — M1 Database Foundation Test Plan (Task 2.5)
 
-**Trạng thái:** DB-01–DB-28 đã đạt trên PostgreSQL 18.7 và Prisma 7.10.1. INT-01–05 và INT-07–08 đã được kiểm chứng trong phạm vi Task 4–5. INT-06 chờ Task 6. Task 7 chạy lại toàn bộ. Xem kết quả và điểm dừng trong [checkpoint](M1-CHECKPOINT.md).
+**Trạng thái:** DB-01–DB-28 đã đạt trên PostgreSQL 18.7 và Prisma 7.10.1. INT-01–05 và INT-07–08 đã được kiểm chứng trong Task 4–5. [INT-06 đạt ở Task 6 đợt B](m1-int-06.md). Task 7 chạy lại toàn bộ, gồm INT-03. Xem [checkpoint](M1-CHECKPOINT.md).
 
 Task 3.7 tách runner khỏi Express. Với ba URL tương ứng như bên dưới, có thể thêm `--verify-existing` để kiểm tra chỉ đọc checkpoint test version từ 2 trở lên và replay version 0. Mức tối thiểu cho phép các ca commit tổng hợp Task 4 trên test. Chế độ này kiểm tra catalog và quan hệ Prisma trên dữ liệu hiện hữu, không chạy lại 28 ca.
 
@@ -8,7 +8,7 @@ Task 4 đã kiểm chứng INT-01/02/03 và phần Catalog của INT-07 bằng `
 
 Task 5.1 đã kiểm chứng INT-04 và phần Job/report của INT-07 ở service nội bộ qua `apps/api/tests/test_job_lifecycle.py`. Suite dùng runtime role trên PostgreSQL test và rollback.
 
-Task 5.2 đã kiểm chứng INT-05 với hai kết nối runner thật bằng `apps/api/tests/test_job_runner.py`. Task 5.3 đã kiểm chứng INT-08 với Uvicorn localhost bằng `apps/api/tests/test_job_integrity.py`, đồng thời chạy audit chỉ đọc trên dev/test. Các ca runner có commit chỉ bật khi `MMD_TEST_DB=1` và `MMD_TEST_RUNNER_COMMITS=1`. INT-06 và regression toàn milestone vẫn để sau.
+Task 5.2 đã kiểm chứng INT-05 với hai kết nối runner thật bằng `apps/api/tests/test_job_runner.py`. Task 5.3 đã kiểm chứng INT-08 với Uvicorn localhost bằng `apps/api/tests/test_job_integrity.py`, đồng thời chạy audit chỉ đọc trên dev/test. Các ca runner có commit chỉ bật khi `MMD_TEST_DB=1` và `MMD_TEST_RUNNER_COMMITS=1`. Regression toàn milestone thuộc Task 7.
 
 Runner `tests/m1-database-verification.ts` nhận ba URL qua môi trường tiến trình gồm `TEST_MIGRATOR_URL`, `TEST_RUNTIME_URL` và `REPLAY_MIGRATOR_URL`. Dùng tài khoản tương ứng trên `music_dna_m1_test` và `music_dna_m1_replay`, đã áp dụng migration và đã cấp quyền runtime trên test. Chạy từ root bằng `npm exec -- tsx tests/m1-database-verification.ts`. Runner yêu cầu test DB mới với DataState version 0, sau đó tự nạp fixture. DB-27 để lại mutation thử nghiệm đã commit. `--resume-fixture` chỉ dùng sau khi xác nhận fixture nguyên vẹn ở version 1 và các ca commit chưa làm đổi trạng thái. Không chạy lại fixture trên DB hiện đã ở version 2.
 

@@ -46,3 +46,7 @@ Cần bật PostgreSQL 18.7 trên 127.0.0.1:5433 và chuẩn bị .env local the
 - `uv run --directory apps/api --locked --no-sync python -m src.jobs` thử xử lý tối đa một Job tổng hợp. Runner chỉ nhận nguồn `m1_synthetic_runner`, dùng advisory lock cấp session và chưa đọc Takeout.
 - `uv run --directory apps/api --locked --no-sync python -m src.jobs.audit` kiểm tra Job bằng transaction chỉ đọc. Mã thoát 0 khi sạch, 1 khi có finding và 2 nếu audit không chạy được. Báo cáo chỉ chứa mã lỗi và Job ID.
 - `MMD_TEST_DB=1` bật các ca PostgreSQL test. Bật thêm `MMD_TEST_RUNNER_COMMITS=1` để chạy INT-05 và INT-08 có commit Job giả lập. Xem [kế hoạch Task 5](docs/m1-task-5-plan.md) để biết bằng chứng và giới hạn.
+
+## Task 6 — Privacy, Reliability & Backup
+
+Chỉ diễn tập trên dữ liệu giả lập. Xem [hướng dẫn vận hành](docs/m1-task-6-runbook.md), [bằng chứng INT-06](docs/m1-int-06.md) và [giới hạn privacy](docs/m1-task-6-privacy.md). Pytest kiểm tra quy tắc tên DB và privacy. INT-06 cần diễn tập riêng trên đích cô lập.

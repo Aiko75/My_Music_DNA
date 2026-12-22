@@ -18,4 +18,4 @@
 - Khi kết thúc một task, báo phần đã làm, kết quả kiểm chứng, giới hạn và checkpoint; chờ Nhân đồng ý trước khi mở task kế tiếp.
 
 ## Bắt đầu
-Điểm dừng hiện tại là **cuối Task 5 — Integrity & Job Runner**. Đọc checkpoint trước khi tiếp tục. Task 6 chờ Nhân đồng ý.
+Đọc docs/M1-CHECKPOINT.md trước khi tiếp tục. Task 6 đã hoàn thành review. Chờ Nhân duyệt trước khi mở Task 7.

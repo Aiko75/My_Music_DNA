@@ -69,6 +69,10 @@ def client(monkeypatch):
     def fixture_error(item_id: str):
         raise RuntimeError(f"private-exception-{item_id}")
 
+    @app.post("/db-error")
+    def database_failure(body: Input):
+        raise OperationalError("private-sql", {"title": body.title}, Exception("private-db"))
+
     with TestClient(app) as client:
         yield client, db
     assert db.disposed
@@ -129,6 +133,54 @@ def test_health_and_recovery(client):
     assert http.get("/health/live").status_code == 200
     db.reachable = True
     assert http.get("/health/ready").status_code == 200
+
+
+def test_db_error_privacy(client, capsys):
+    response = client[0].post("/db-error?q=private-query", json={"title": "private-body"},
+                              headers={"Authorization": "Bearer private-token"})
+    assert response.status_code == 503
+    captured = capsys.readouterr()
+    assert "http.request.completed" in captured.out
+    assert "private-" not in captured.out + captured.err + response.text + str(response.headers)
+
+
+def test_startup_and_runner_privacy(monkeypatch, capsys):
+    from src import __main__ as api
+    from src.jobs import __main__ as runner
+
+    def invalid():
+        raise RuntimeError("private-config")
+
+    def failed(_url):
+        raise OperationalError("private-sql", {}, Exception("private-db"))
+
+    monkeypatch.setattr(api, "load_settings", invalid)
+    monkeypatch.setattr(runner, "load_settings", settings)
+    monkeypatch.setattr(runner, "run_once", failed)
+    assert api.main() == runner.main() == 1
+    captured = capsys.readouterr()
+    assert "api.config_invalid" in captured.err and "runner.attempt_failed" in captured.out
+    assert "private-" not in captured.out + captured.err
+
+
+def test_docs_host_characterization(client):
+    # Current M1 exposure. Change to rejection when Host validation is enabled.
+    response = client[0].get("/docs", headers={"Host": "example.invalid"})
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+
+
+def test_local_browser_surface(client):
+    http, _ = client
+    headers = {"Origin": "https://example.invalid"}
+    response = http.get("/docs", headers=headers)
+    assert response.status_code == 200
+    assert "access-control-allow-origin" not in response.headers
+    preflight = http.options("/fixture", headers={
+        **headers, "Access-Control-Request-Method": "POST",
+    })
+    assert preflight.status_code == 405
+    assert "access-control-allow-origin" not in preflight.headers
 
 
 def test_probe_fails_fast_while_another_probe_is_pending():

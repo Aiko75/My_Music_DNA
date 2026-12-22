@@ -1,6 +1,6 @@
 # M1 — Bàn giao Tablet → Laptop / Codex Local
 **Ngày:** 21/12/2026
-**Trạng thái:** M0 Accepted. M1 đang thực hiện. Task 5 Verified. Nhân yêu cầu tạm dừng trước Task 6.
+**Trạng thái:** M0 Accepted. Task 6 hoàn thành sau review Spectator. Chờ Nhân duyệt Task 7.
 **Owner:** Nhân. Chat 03 Backend Development điều phối kỹ thuật; HQ nghiệm thu milestone.
 **Nền tảng:** Codex Local là coding agent chính; Antigravity tùy chọn. Một repository.
 
@@ -15,10 +15,32 @@
 | 3.7 Backend Transition | Verified | 11 test FastAPI, smoke Uvicorn Windows và runner Prisma chỉ đọc đạt |
 | 4 Core Business Logic & API | Verified | Work–Recording lifecycle và INT-01/02/03/07 phần Catalog đạt |
 | 5 Integrity & Job Runner | Verified | INT-04/05/08 và phần Job/report của INT-07 đạt |
-| 6 Privacy, Reliability & Backup | Not started | Gate trước dữ liệu thật |
+| 6 Privacy, Reliability & Backup | [Kế hoạch](m1-task-6-plan.md) | [6.1](m1-task-6-privacy.md), [INT-06 đạt](m1-int-06.md), [6.5](m1-task-6-runbook.md) hoàn thành |
 | 7 Integration & HQ Handoff | Not started | HQ nghiệm thu M1 sau kiểm chứng |
 
 Đã có dependencies, lockfile, Prisma Client sinh từ schema và .env local được Git ignore.
+
+### Laptop — Task 6.5 sau review
+
+- Spectator review chỉ đọc, đánh giá đạt có điều kiện. Đã sửa trình tự kiểm tra phiên export snapshot, ranh giới transaction của lease, bổ sung đặc tả assertion, phạm vi quyền restore, checksum và tách test Host/CORS. Kiểm tra session thật cho kết quả đúng cả ba trường hợp. Pytest PostgreSQL đạt 49, bỏ qua 5 ca opt-in. Đã đối chiếu lại manifest và hai Job phát sinh. Không chạy lại toàn bộ restore trong 6.5.
+- Nhân duyệt dọn riêng tài sản INT-06 sau commit. Xem [biên bản](m1-int-06.md). Không dùng dữ liệu thật, không tự mở Task 7.
+
+### Laptop — Task 6 đợt B
+
+- ACL riêng .env đã hạn chế. Prisma validate và API ready đạt. Giữ nguyên quyền thư mục cha. Chỉ dùng dữ liệu giả lập.
+- Đã sao lưu test và restore sang music_dna_m1_restore_20261222_01. Đối chiếu 58 dòng, 12 bảng, version 4, schema và quyền đạt. Hai Job thử trên đích đã kết thúc, audit sạch. Xem [bằng chứng, sự cố và tài sản còn giữ](m1-int-06.md).
+- Không xóa tài sản nếu chưa được Nhân duyệt. Đợt C hoàn thiện runbook và review. Task 7 chạy lại toàn bộ INT-01–08 bao gồm INT-03, sau đó chuẩn bị Understanding Review.
+
+### Laptop — Task 6 đợt A
+
+- Commit local c5f1254 tách sửa lỗi Task 4–5. Chưa push. Đã bổ sung Git ignore, test privacy, helper kiểm tra tên DB và test giả lập. Hồi quy 48 đạt, 5 bỏ qua khi tắt ghi dữ liệu lâu dài.
+- Quyền DB dev/test khớp. ACL .env rộng, log lỗi PostgreSQL chứa giá trị thử, Host lạ đọc được docs qua TestClient. Xem báo cáo 6.1 trước khi xử lý. Chưa đổi ACL, cấu hình máy, schema hoặc migration. Chưa tạo backup hay DB. Chờ duyệt riêng trước đợt B.
+
+### Laptop — Chuẩn bị Task 6
+
+- Chat 03 duyệt quy trình dừng và xác minh runner trong M1, chỉ backup dữ liệu giả lập local có ACL hạn chế. Cần Nhân duyệt riêng trước tạo, restore hoặc xóa DB và backup.
+- Đã rà diff sau Task 5, xác minh công cụ PostgreSQL 18.7 và pg_isready. Chưa chạy lại test, chưa thay đổi DB hay backup. Bước tiếp theo là review privacy và thiết kế quy trình theo [kế hoạch](m1-task-6-plan.md).
+- Task 7 chạy lại INT-01–08 gồm INT-03. Sau đó bàn giao danh sách code và tình huống debugging cho M1 Understanding Review.
 
 ### Laptop — Fix sau review Task 5
 
