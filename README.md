@@ -1,6 +1,6 @@
 # My Music DNA — M1 Foundation
 
-FastAPI là backend nghiệp vụ chính trên Windows. PostgreSQL và Prisma Migrate quản lý schema M1. Lát cắt Work–Recording của Task 4 đã kiểm chứng với fixture tổng hợp. Xem [checkpoint M1](docs/M1-CHECKPOINT.md) trước khi chuyển task.
+FastAPI là backend nghiệp vụ chính trên Windows. PostgreSQL và Prisma Migrate quản lý schema M1. Phát triển M1 đã khép lại trên dữ liệu giả lập. Xem [bàn giao HQ](docs/M1-HQ-HANDOFF.md), [hướng dẫn review code](docs/M1-UNDERSTANDING-REVIEW.md) và [checkpoint M1](docs/M1-CHECKPOINT.md).
 
 ## Thiết lập local
 

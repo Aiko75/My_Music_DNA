@@ -1,6 +1,6 @@
 # M1 — Bàn giao Tablet → Laptop / Codex Local
-**Ngày:** 21/12/2026
-**Trạng thái:** M0 Accepted. Task 6 hoàn thành sau review Spectator. Chờ Nhân duyệt Task 7.
+**Ngày:** 22/12/2026
+**Trạng thái:** M0 Accepted. Đã khép lại phát triển M1. Task 7 đạt kiểm chứng kỹ thuật, chờ HQ nghiệm thu. Chưa mở M2.
 **Owner:** Nhân. Chat 03 Backend Development điều phối kỹ thuật; HQ nghiệm thu milestone.
 **Nền tảng:** Codex Local là coding agent chính; Antigravity tùy chọn. Một repository.
 
@@ -8,17 +8,24 @@
 | Task | Preparation | Implementation/Verification |
 |---|---|---|
 | 1 Project Setup & Monorepo | Complete | 1.1–1.7 Verified. Đã hoàn thành Local Setup |
-| 2.1–2.5 Database Foundation | Draft ready | 11 model, SQL ràng buộc, fixture và 36 kịch bản |
-| 2.6 Database Verification | Verified | Migration dev/test/replay, generate và 28/28 DB tests đạt. INT-01–08 để sau |
+| 2.1–2.5 Database Foundation | Complete | 11 model, SQL ràng buộc, fixture và 36 kịch bản |
+| 2.6 Database Verification | Verified | Migration dev/test/replay, generate và 28/28 DB tests đạt tại Task 2.6 |
 | 3.1–3.5 Express Foundation | Complete | App, config, logger, error handler và health routes đã được kiểm tra ở Task 3.6 |
 | 3.6 Backend Verification | Verified | Typecheck, 12/12 test và smoke test PostgreSQL local đạt |
 | 3.7 Backend Transition | Verified | 11 test FastAPI, smoke Uvicorn Windows và runner Prisma chỉ đọc đạt |
 | 4 Core Business Logic & API | Verified | Work–Recording lifecycle và INT-01/02/03/07 phần Catalog đạt |
 | 5 Integrity & Job Runner | Verified | INT-04/05/08 và phần Job/report của INT-07 đạt |
 | 6 Privacy, Reliability & Backup | [Kế hoạch](m1-task-6-plan.md) | [6.1](m1-task-6-privacy.md), [INT-06 đạt](m1-int-06.md), [6.5](m1-task-6-runbook.md) hoàn thành |
-| 7 Integration & HQ Handoff | Not started | HQ nghiệm thu M1 sau kiểm chứng |
+| 7 Integration & HQ Handoff | Verified | [Bàn giao HQ](M1-HQ-HANDOFF.md) và [Understanding Review](M1-UNDERSTANDING-REVIEW.md) |
 
 Đã có dependencies, lockfile, Prisma Client sinh từ schema và .env local được Git ignore.
+
+### Task 7 — Điểm dừng M1
+
+- 54 pytest đạt, 0 bỏ qua. INT-01–08 đạt gồm INT-03 và INT-06 diễn tập riêng. Prisma validate và kiểm tra chỉ đọc test/replay đạt. Đã chạy thử 4 ca trong hướng dẫn tự review.
+- Dev version 0, replay version 0, test version 6 với 7 Work và 20 Job. Đã dọn riêng bản phục hồi và backup Task 7. Không dùng dữ liệu thật. Chat 03 tổng hợp bàn giao HQ. Chờ Nhân thực hiện Understanding Review và HQ quyết định nghiệm thu.
+
+Các mục sau ghi lịch sử từng đợt. Quyết định chờ duyệt cũ đã được thay thế bằng điểm dừng trên.
 
 ### Laptop — Task 6.5 sau review
 

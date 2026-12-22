@@ -1,6 +1,6 @@
 # My Music DNA — M1 Database Foundation Test Plan (Task 2.5)
 
-**Trạng thái:** DB-01–DB-28 đã đạt trên PostgreSQL 18.7 và Prisma 7.10.1. INT-01–05 và INT-07–08 đã được kiểm chứng trong Task 4–5. [INT-06 đạt ở Task 6 đợt B](m1-int-06.md). Task 7 chạy lại toàn bộ, gồm INT-03. Xem [checkpoint](M1-CHECKPOINT.md).
+**Trạng thái:** DB-01–DB-28 đã đạt ở Task 2.6 trên PostgreSQL 18.7 và Prisma 7.10.1. [INT-06 đạt ở Task 6 đợt B](m1-int-06.md). [Task 7 đã chạy lại và đạt INT-01–08](M1-HQ-HANDOFF.md), gồm INT-03 và một lần restore mới cho INT-06. Xem [checkpoint](M1-CHECKPOINT.md).
 
 Task 3.7 tách runner khỏi Express. Với ba URL tương ứng như bên dưới, có thể thêm `--verify-existing` để kiểm tra chỉ đọc checkpoint test version từ 2 trở lên và replay version 0. Mức tối thiểu cho phép các ca commit tổng hợp Task 4 trên test. Chế độ này kiểm tra catalog và quan hệ Prisma trên dữ liệu hiện hữu, không chạy lại 28 ca.
 
@@ -79,4 +79,4 @@ M2: Takeout thật, fingerprint/event identity, overlapping imports, dedup, part
 |---|---|---|---|---|---|
 | | | Chưa chạy | Not run | | |
 
-Kết quả Task 2.6 xác nhận phạm vi database foundation. Nghiệm thu M1 còn phụ thuộc vào các task tiếp theo.
+Kết quả Task 2.6 xác nhận phạm vi database foundation. Kiểm chứng kỹ thuật Task 7 đã hoàn tất, chờ HQ nghiệm thu.

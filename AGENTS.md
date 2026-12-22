@@ -18,4 +18,4 @@
 - Khi kết thúc một task, báo phần đã làm, kết quả kiểm chứng, giới hạn và checkpoint; chờ Nhân đồng ý trước khi mở task kế tiếp.
 
 ## Bắt đầu
-Đọc docs/M1-CHECKPOINT.md trước khi tiếp tục. Task 6 đã hoàn thành review. Chờ Nhân duyệt trước khi mở Task 7.
+Đọc docs/M1-CHECKPOINT.md trước khi tiếp tục. M1 đã kết thúc phát triển và chờ HQ nghiệm thu. Xem docs/M1-HQ-HANDOFF.md và docs/M1-UNDERSTANDING-REVIEW.md. Chưa mở M2 hoặc dùng dữ liệu thật.
