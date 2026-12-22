@@ -99,6 +99,7 @@ def test_job_lifecycle_retry_preserves_report_and_catalog_version(isolated):
         service.finish_job(session, new.id, failure())
     retry = service.retry_job(session, new.id)
     assert retry.id != new.id and retry.retry_of_job_id == new.id and retry.status == "pending"
+    assert service.retry_job(session, new.id).id == retry.id
     assert retry.report == ImportReport() and retry.error_code is None
     assert service.poll_job(session, new.id) == failed
     assert version(connection) == baseline_version

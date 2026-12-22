@@ -72,8 +72,16 @@ def poll_job(session: Session, job_id: UUID) -> JobSnapshot:
 
 def retry_job(session: Session, job_id: UUID) -> JobSnapshot:
     with session.begin():
+        # The parent row lock covers both the lookup and any insert.
         if _state_for_update(session, job_id) != "failed":
             raise JobError("CONFLICT")
+        existing = session.scalar(
+            select(jobs.c.id).select_from(_synthetic_jobs())
+            .where(jobs.c.retry_of_job_id == job_id, import_jobs.c.source == SYNTHETIC_SOURCE)
+            .order_by(jobs.c.created_at, jobs.c.id).limit(1)
+        )
+        if existing is not None:
+            return _snapshot(session, existing)
         return _insert_pending(session, retry_of_job_id=job_id)
 
 

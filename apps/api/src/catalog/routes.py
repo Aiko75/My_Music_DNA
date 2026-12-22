@@ -6,7 +6,7 @@ from fastapi import APIRouter, Query
 from ..database_session import DatabaseSession
 from .models import Recording, Work
 from .queries import list_recordings, list_works, recording_details, required, work_details
-from .schemas import Page, RecordingDetail, RecordingPatch, WorkDetail, WorkPatch
+from .schemas import CatalogText, Page, RecordingDetail, RecordingPatch, WorkDetail, WorkPatch
 from .service import update_metadata
 
 router = APIRouter(prefix="/catalog", tags=["catalog"])
@@ -16,7 +16,7 @@ Offset = Annotated[int, Query(ge=0, le=2_147_483_647)]
 
 @router.get("/works")
 def works(session: DatabaseSession, limit: Limit = 20, offset: Offset = 0,
-          q: Annotated[str | None, Query(max_length=300)] = None) -> Page[WorkDetail]:
+          q: Annotated[CatalogText | None, Query(max_length=300)] = None) -> Page[WorkDetail]:
     return list_works(session, limit, offset, q.strip() if q else None)
 
 

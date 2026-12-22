@@ -20,6 +20,13 @@
 
 Đã có dependencies, lockfile, Prisma Client sinh từ schema và .env local được Git ignore.
 
+### Laptop — Fix sau review Task 5
+
+- Tái hiện có test cho retry lặp, Catalog NUL trả 503 và heartbeat tương lai chặn queue. Retry giờ trả cùng Job con dưới khóa dòng cha. Hai kết nối retry đồng thời đã tạo đúng một bản ghi con. Không dọn hoặc gộp Job cũ.
+- Catalog chặn NUL trong title, description, version_label và q trước truy vấn. API trả 400 INVALID_INPUT. Whitespace-only vẫn bị từ chối.
+- Recovery dưới advisory lock đánh dấu failed cho Job tổng hợp có heartbeat bất thường và started_at hợp lệ, giữ report. Job running chưa thể recovery có log runner.queue_blocked và Job ID. Migration và schema giữ nguyên.
+- Hồi quy trên PostgreSQL test với INT-05/08 opt-in đạt 41 ca, bỏ qua INT-03. Các ca runner có commit để lại Job tổng hợp terminal trên DB test. Chưa mở Task 6, commit hoặc push.
+
 ### Laptop — Task 5.3 Final Checkpoint
 
 - Đã thêm audit Job chỉ đọc tại `apps/api/src/jobs/audit.py` và INT-08/audit tests tại `apps/api/tests/test_job_integrity.py`. Một lần đo HTTP localhost khi Job còn running cho root/live/ready đều 200, lần lượt 2.89/2.42/2.94 ms.

@@ -198,6 +198,22 @@ def test_validation_and_privacy(isolated, capsys):
     assert "/catalog/works/{work_id}" in output
 
 
+def test_nul_text_is_rejected_before_reaching_postgresql(isolated):
+    client, connection = isolated
+    before = version(connection)
+    invalid = "synthetic\x00input"
+    cases = [
+        ("POST", API + "/import/manual/works", {"title": invalid}),
+        ("POST", API + "/import/manual/works", {"title": "NUL fixture", "description": invalid}),
+        ("PATCH", API + "/catalog/works/" + WORK, {"description": invalid}),
+        ("PATCH", API + "/catalog/recordings/" + str(RECORDING), {"version_label": invalid}),
+    ]
+    for method, path, payload in cases:
+        error(client.request(method, path, json=payload), 400, "INVALID_INPUT")
+    error(client.get(API + "/catalog/works", params={"q": invalid}), 400, "INVALID_INPUT")
+    assert version(connection) == before
+
+
 def test_recording_patch_clears_evidence_and_preserves_parent(isolated):
     client, connection = isolated
     initial = version(connection)

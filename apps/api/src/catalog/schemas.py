@@ -2,9 +2,18 @@ from datetime import date, datetime
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+
+def reject_nul(value: str) -> str:
+    if "\x00" in value:
+        raise ValueError("Text must not contain a NUL character.")
+    return value
+
+
+CatalogText = Annotated[str, AfterValidator(reject_nul)]
+NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300),
+                     AfterValidator(reject_nul)]
 Duration = Annotated[int, Field(strict=True, gt=0, le=2_147_483_647)]
 WorkRole = Literal["composer", "lyricist", "arranger"]
 RecordingRole = Literal["main_artist"]
@@ -26,7 +35,7 @@ class RecordingCredit(Input):
 
 class WorkFields(Input):
     original_release_date: date | None = None
-    description: Annotated[str, StringConstraints(max_length=4000)] | None = None
+    description: Annotated[str, StringConstraints(max_length=4000), AfterValidator(reject_nul)] | None = None
 
 
 class WorkCreate(WorkFields):

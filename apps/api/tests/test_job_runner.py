@@ -3,7 +3,7 @@
 import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
-from threading import Event
+from threading import Barrier, Event
 
 import pytest
 from sqlalchemy import func, select, update
@@ -122,14 +122,30 @@ def test_physical_disconnect_blocks_stale_writes_and_allows_recovery(queue):
             failed = poll(engine, original.id)
             assert failed.status == "failed" and failed.error_code == "RUNNER_INTERRUPTED"
             assert failed.report == original.report
-            with Session(engine) as session:
-                retry = service.retry_job(session, original.id)
+            barrier = Barrier(2)
+
+            def request_retry():
+                with Session(engine) as session:
+                    barrier.wait(timeout=5)
+                    return service.retry_job(session, original.id)
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                first = pool.submit(request_retry)
+                second = pool.submit(request_retry)
+                retry = first.result(timeout=8)
+                assert second.result(timeout=8).id == retry.id
+            with engine.connect() as connection:
+                assert connection.scalar(select(func.count()).select_from(jobs).where(
+                    jobs.c.retry_of_job_id == original.id,
+                )) == 1
             assert retry.retry_of_job_id == original.id and retry.id != original.id
             assert successor.claim().id == retry.id
             with pytest.raises(runner.RunnerConnectionLost):
                 old.finish(SUCCESS)
             assert successor.finish(SUCCESS).status == "completed"
         assert poll(engine, original.id) == failed
+        with Session(engine) as session:
+            assert service.retry_job(session, original.id).id == retry.id
 
 
 def test_handler_failure_is_terminal_and_sanitized(queue):

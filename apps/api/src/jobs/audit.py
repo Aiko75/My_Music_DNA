@@ -6,12 +6,12 @@ from datetime import timedelta
 from uuid import UUID
 
 from pydantic import ValidationError
-from sqlalchemy import Connection, case, func, select, text
+from sqlalchemy import Connection, case, select, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from ..config import load_settings
 from ..database import make_engine
-from .runner import STALE_AFTER
+from .runner import STALE_AFTER, database_clock
 from .schemas import ImportReport, SYNTHETIC_SOURCE
 from .tables import import_jobs, jobs
 
@@ -27,7 +27,7 @@ def inspect_jobs(connection: Connection, stale_after: timedelta = STALE_AFTER) -
     if stale_after <= timedelta(0):
         raise ValueError("Heartbeat expiry must be positive.")
     findings = []
-    now = connection.scalar(select(func.statement_timestamp()))
+    now = connection.scalar(select(database_clock()))
     count_fields = [name for name in ImportReport.model_fields if name != "error_summary"]
     query = select(
         jobs.c.id, jobs.c.type, jobs.c.status, jobs.c.started_at, jobs.c.heartbeat_at,

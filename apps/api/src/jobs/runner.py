@@ -5,7 +5,8 @@ from contextlib import contextmanager
 from datetime import timedelta
 from uuid import UUID
 
-from sqlalchemy import Connection, create_engine, func, select, update
+from sqlalchemy import Connection, cast, create_engine, func, or_, select, update
+from sqlalchemy.dialects.postgresql import TIMESTAMP
 from sqlalchemy.engine import URL
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
@@ -22,9 +23,20 @@ STALE_AFTER = timedelta(seconds=30)
 Handler = Callable[[JobSnapshot, Callable[[], None]], JobOutcome]
 
 
+def database_clock():
+    # Compare timestamps at the precision used by the Job columns.
+    return cast(func.statement_timestamp(), TIMESTAMP(timezone=True, precision=3))
+
+
 class RunnerConnectionLost(service.JobError):
     def __init__(self) -> None:
         super().__init__("RUNNER_CONNECTION_LOST")
+
+
+class RunnerBlocked(service.JobError):
+    def __init__(self, job_id: UUID) -> None:
+        super().__init__("RUNNER_BLOCKED_BY_RUNNING_JOB")
+        self.job_id = job_id
 
 
 class RunnerLease:
@@ -35,6 +47,7 @@ class RunnerLease:
         self._physical = connection.connection.driver_connection
         self._job_id: UUID | None = None
         self._claimed = False
+        self.blocking_job_id: UUID | None = None
 
     @contextmanager
     def _session(self) -> Iterator[Session]:
@@ -59,14 +72,15 @@ class RunnerLease:
         if self._claimed:
             raise service.JobError("CONFLICT")
         with self._session() as session, session.begin():
-            expired = func.coalesce(jobs.c.heartbeat_at, jobs.c.started_at) < (
-                func.statement_timestamp() - stale_after
-            )
+            now = database_clock()
+            expired = func.coalesce(jobs.c.heartbeat_at, jobs.c.started_at) < (now - stale_after)
+            invalid = or_(jobs.c.heartbeat_at > now, jobs.c.heartbeat_at < jobs.c.started_at)
             synthetic = select(import_jobs.c.job_id).where(import_jobs.c.source == SYNTHETIC_SOURCE)
             updated = session.scalars(
                 update(jobs).where(
                     jobs.c.type == "import", jobs.c.status == "running",
-                    jobs.c.id.in_(synthetic), expired,
+                    # A future start cannot be closed without violating finish >= start.
+                    jobs.c.id.in_(synthetic), jobs.c.started_at <= now, or_(expired, invalid),
                 ).values(
                     status="failed", result_status="none", error_code="RUNNER_INTERRUPTED",
                     error_message=None, finished_at=func.statement_timestamp(),
@@ -77,11 +91,14 @@ class RunnerLease:
     def claim(self) -> JobSnapshot | None:
         if self._claimed:
             raise service.JobError("CONFLICT")
+        self.blocking_job_id = None
         with self._session() as session, session.begin():
             # A lost runner may still have a fresh heartbeat. Wait for expiry
             # instead of opening another attempt while that row is still running.
-            running = select(jobs.c.id).where(jobs.c.type == "import", jobs.c.status == "running").limit(1)
-            if session.scalar(running) is not None:
+            running = (select(jobs.c.id).where(jobs.c.type == "import", jobs.c.status == "running")
+                       .order_by(jobs.c.created_at, jobs.c.id).limit(1))
+            self.blocking_job_id = session.scalar(running)
+            if self.blocking_job_id is not None:
                 return None
             pending = (
                 select(jobs.c.id).join(import_jobs, jobs.c.id == import_jobs.c.job_id)
@@ -143,6 +160,8 @@ def run_once(url: URL, handler: Handler = synthetic_handler) -> JobSnapshot | No
         lease.recover()
         job = lease.claim()
         if job is None:
+            if lease.blocking_job_id is not None:
+                raise RunnerBlocked(lease.blocking_job_id)
             return None
         try:
             outcome = handler(job, lease.heartbeat)

@@ -15,6 +15,8 @@ Runner M1 xử lý Job import giả lập, chạy như tiến trình riêng củ
 
 Khóa session tự giải phóng khi session PostgreSQL kết thúc. Nó chỉ phối hợp các runner tuân thủ cùng giao thức trong một database. Nếu runner bị treo nhưng session còn sống, runner khác vẫn chờ. Không cưỡng bức ngắt session từ runner. M1 chưa bảo đảm exactly-once cho side effect bên ngoài. Task 6 xử lý quy trình dừng/fence runner khi restore.
 
+Sau review Task 5, retry qua service dùng khóa dòng Job cha và trả lại lần retry trực tiếp đầu tiên nếu đã có. Muốn thử lại sau khi Job con thất bại thì retry Job con đó. Dữ liệu retry cũ không bị tự hợp nhất. Dưới advisory lock, runner cũng recovery heartbeat nằm trong tương lai hoặc trước lúc bắt đầu nếu Job tổng hợp có started_at hợp lệ. Khi một Job running vẫn cần giữ nguyên, CLI ghi runner.queue_blocked kèm Job ID.
+
 ## Các đợt kiểm chứng
 
 | Đợt | Nội dung | Bằng chứng yêu cầu |

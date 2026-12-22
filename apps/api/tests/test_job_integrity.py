@@ -4,6 +4,7 @@ import json
 import os
 import socket
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from threading import Event
 from time import monotonic, sleep
@@ -14,7 +15,7 @@ from uuid import uuid4
 import pytest
 import uvicorn
 from pydantic import SecretStr
-from sqlalchemy import func, insert, select, text
+from sqlalchemy import func, insert, select, text, update
 from sqlalchemy.orm import Session
 
 from src.catalog.tables import data_state
@@ -92,6 +93,67 @@ def get_json(port, path):
     begin = monotonic()
     with urlopen(f"http://127.0.0.1:{port}{path}", timeout=4) as response:
         return response.status, json.load(response), round((monotonic() - begin) * 1000, 2)
+
+
+def test_recovery_of_invalid_heartbeat_unblocks_pending_job(database):
+    engine, _ = database
+    with engine.connect() as connection, connection.begin() as transaction:
+        try:
+            assert connection.scalar(select(func.pg_try_advisory_lock(*runner.HEAVY_JOB_LOCK)))
+            with Session(connection, join_transaction_mode="create_savepoint") as session:
+                old = service.create_job(session)
+                service.start_job(session, old.id)
+                pending = service.create_job(session)
+            connection.execute(update(jobs).where(jobs.c.id == old.id).values(
+                heartbeat_at=func.statement_timestamp() + timedelta(days=1),
+            ))
+            lease = runner.RunnerLease(connection)
+            assert lease.recover() == (old.id,)
+            assert lease.claim().id == pending.id
+            assert lease.finish(JobOutcome(
+                status="completed", result_status="success", report=ImportReport(),
+            )).status == "completed"
+            with Session(connection, join_transaction_mode="create_savepoint") as session:
+                result = service.poll_job(session, old.id)
+            assert result.status == "failed" and result.error_code == "RUNNER_INTERRUPTED"
+            assert result.report == old.report
+        finally:
+            connection.execute(select(func.pg_advisory_unlock(*runner.HEAVY_JOB_LOCK)))
+            transaction.rollback()
+
+
+def test_future_start_blocks_queue_with_explicit_diagnostic(database, monkeypatch, capsys):
+    from src.jobs import __main__ as cli
+
+    engine, _ = database
+    with engine.connect() as connection, connection.begin() as transaction:
+        try:
+            assert connection.scalar(select(func.pg_try_advisory_lock(*runner.HEAVY_JOB_LOCK)))
+            with Session(connection, join_transaction_mode="create_savepoint") as session:
+                old = service.create_job(session)
+                service.start_job(session, old.id)
+                pending = service.create_job(session)
+            future = func.statement_timestamp() + timedelta(days=1)
+            connection.execute(update(jobs).where(jobs.c.id == old.id).values(
+                started_at=future, heartbeat_at=future,
+            ))
+
+            @contextmanager
+            def use_test_lease(_url):
+                yield runner.RunnerLease(connection)
+
+            monkeypatch.setattr(runner, "take_lease", use_test_lease)
+            assert cli.main() == 1
+            event = json.loads(capsys.readouterr().out)
+            assert event["event"] == "runner.queue_blocked"
+            assert event["errorCode"] == "RUNNER_BLOCKED_BY_RUNNING_JOB"
+            assert event["jobId"] == str(old.id)
+            with Session(connection, join_transaction_mode="create_savepoint") as session:
+                assert service.poll_job(session, old.id).status == "running"
+                assert service.poll_job(session, pending.id).status == "pending"
+        finally:
+            connection.execute(select(func.pg_advisory_unlock(*runner.HEAVY_JOB_LOCK)))
+            transaction.rollback()
 
 
 @pytest.mark.skipif(os.getenv("MMD_TEST_RUNNER_COMMITS") != "1", reason="Opt in to a committed synthetic Job")
