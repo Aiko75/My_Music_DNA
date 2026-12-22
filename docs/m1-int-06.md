@@ -8,12 +8,14 @@
 - Không có API hoặc runner dự án đang chạy theo kiểm tra tiến trình, listener 3001, session nghiệp vụ và advisory lock. Kiểm tra lại trước restore. Không có dịch vụ cần dừng hay khởi động lại. Không diễn tập tắt một API đang phục vụ.
 - Xác minh cluster dự án và DB nguồn music_dna_m1_test. Khi gặp tiêu đề khác fixture ban đầu đã dừng và đối chiếu hàm changeCatalog trong tests/m1-database-verification.ts. Xác nhận dữ liệu cập nhật từ test, hai Work INT-03, 12 Job runner tổng hợp và hai Job google_takeout từ fixture, không có file import đính kèm.
 
-## Tài sản giữ lại đến khi Nhân duyệt dọn
+## Biên bản dọn sau commit 195daa1
+
+Sau review Spectator và xử lý phát hiện, đã dọn theo phê duyệt của Nhân. Đã đối chiếu checksum, OID, owner, session, schema và hai Job phát sinh trước khi xóa DB phục hồi, không dùng FORCE. Sau đó xác nhận DB đích không còn và toàn bộ 58 dòng nguồn vẫn khớp, Data Version 4. Đã kiểm tra lại đường dẫn, ACL, checksum rồi xóa hai file và thư mục lần chạy trống. Đã xác nhận thư mục không còn. Bảng dưới mô tả trạng thái trước khi dọn.
 
 | Tài sản | Trạng thái |
 |---|---|
 | %LOCALAPPDATA%\MyMusicDNA\Backups\int06_20261222_01 | test.dump custom 45.407 byte và manifest.json chứa SHA-256, số dòng, digest từng bảng và schema. Đã kiểm ACL thư mục và file. Chưa mã hóa. |
-| music_dna_m1_restore_20261222_01 | OID 26416 của lần thử này. Giữ 58 dòng gốc và 2 cặp Job/ImportJob thử trên đích. Cả hai Job thử đều failed với RUNNER_INTERRUPTED theo kịch bản. |
+| music_dna_m1_restore_20261222_01 | OID 26416 của lần thử này. Có 58 dòng gốc và 2 cặp Job/ImportJob thử trên đích. Cả hai Job thử đều failed với RUNNER_INTERRUPTED theo kịch bản. |
 
 ## Đối chiếu
 

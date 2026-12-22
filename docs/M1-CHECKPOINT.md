@@ -23,7 +23,7 @@
 ### Laptop — Task 6.5 sau review
 
 - Spectator review chỉ đọc, đánh giá đạt có điều kiện. Đã sửa trình tự kiểm tra phiên export snapshot, ranh giới transaction của lease, bổ sung đặc tả assertion, phạm vi quyền restore, checksum và tách test Host/CORS. Kiểm tra session thật cho kết quả đúng cả ba trường hợp. Pytest PostgreSQL đạt 49, bỏ qua 5 ca opt-in. Đã đối chiếu lại manifest và hai Job phát sinh. Không chạy lại toàn bộ restore trong 6.5.
-- Nhân duyệt dọn riêng tài sản INT-06 sau commit. Xem [biên bản](m1-int-06.md). Không dùng dữ liệu thật, không tự mở Task 7.
+- Đã dọn riêng tài sản INT-06 sau commit 195daa1 theo phê duyệt của Nhân. Nguồn vẫn khớp manifest, Data Version 4. Xem [biên bản](m1-int-06.md). Không dùng dữ liệu thật, không tự mở Task 7.
 
 ### Laptop — Task 6 đợt B
 
