@@ -1,20 +1,27 @@
 import "dotenv/config";
 import { defineConfig, env } from "prisma/config";
 
-const migrationUrl = env("MIGRATION_DATABASE_URL");
+function projectDatabase(key: string, allowed: readonly string[]): string {
+  const value = env(key);
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new Error(`Invalid ${key}.`);
+  }
+  if (!["postgresql:", "postgres:"].includes(parsed.protocol)
+    || parsed.hostname !== "127.0.0.1" || parsed.port !== "5433"
+    || !allowed.includes(parsed.pathname.slice(1))
+    || parsed.searchParams.get("schema") !== "public") {
+    throw new Error(`${key} must target an approved local My Music DNA database.`);
+  }
+  return value;
+}
 
-// Keep draft migration commands restricted to local PostgreSQL.
-// Do not print the full connection string in errors or logs.
-let parsed: URL;
-try {
-  parsed = new URL(migrationUrl);
-} catch {
-  throw new Error("Invalid MIGRATION_DATABASE_URL.");
-}
-if (!["postgresql:", "postgres:"].includes(parsed.protocol)
-  || !["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname)) {
-  throw new Error("M1 migration requires a local PostgreSQL host.");
-}
+const migrationUrl = projectDatabase("MIGRATION_DATABASE_URL", [
+  "music_dna_dev", "music_dna_m1_test", "music_dna_m1_replay",
+]);
+const shadowUrl = projectDatabase("SHADOW_DATABASE_URL", ["music_dna_shadow"]);
 
 export default defineConfig({
   schema: "database/prisma/schema.prisma",
@@ -23,5 +30,6 @@ export default defineConfig({
   },
   datasource: {
     url: migrationUrl,
+    shadowDatabaseUrl: shadowUrl,
   },
 });

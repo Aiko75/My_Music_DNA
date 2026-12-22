@@ -1,0 +1,301 @@
+// My Music DNA — M1 Tablet Mode draft (Task 2.3)
+// Based on Database Design V2, B1–B6, B20–B23, B33 (19/12/2026).
+// Intended location: database/prisma/schema.prisma
+// Prisma 7.x: connection URL is configured separately in the Prisma config.
+// NOT migration-tested. Task 2.4 must add SQL CHECK constraints and
+// transaction/service rules before this schema is used with real data.
+
+generator client {
+  provider = "prisma-client"
+  output              = "../../apps/api/src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ReviewStatus {
+  pending
+  deferred
+  skipped
+  resolved
+}
+
+enum ArtistType {
+  individual
+  group
+  unknown
+}
+
+enum VerificationStatus {
+  verified
+  unverified
+  inferred
+}
+
+enum ContentKind {
+  single_recording
+  collection
+  non_music
+  unknown
+}
+
+enum ResolutionStatus {
+  resolved
+  unresolved
+  ambiguous
+}
+
+enum SourceType {
+  manual
+  provider
+  external_website
+  inferred
+  other
+}
+
+enum JobType {
+  import
+  feature_extraction
+  analysis
+}
+
+enum JobStatus {
+  pending
+  running
+  completed
+  failed
+}
+
+enum JobResultStatus {
+  success
+  partial
+  none
+}
+
+// Music Catalog
+
+model Work {
+  id                  String        @id @default(uuid()) @db.Uuid
+  title               String
+  originalReleaseDate DateTime?     @map("original_release_date") @db.Date
+  description         String?
+  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  reviewStatus        ReviewStatus? @map("review_status")
+  reviewedAt          DateTime?     @map("reviewed_at") @db.Timestamptz(3)
+  reviewAfter         DateTime?     @map("review_after") @db.Timestamptz(3)
+
+  recordings Recording[]
+  credits    WorkArtist[]
+  provenance CatalogProvenance[]
+
+  @@map("works")
+}
+
+model Recording {
+  id           String    @id @default(uuid()) @db.Uuid
+  workId       String    @map("work_id") @db.Uuid
+  title        String?
+  versionLabel String?  @map("version_label")
+  durationMs   Int?      @map("duration_ms")
+  releaseDate  DateTime? @map("release_date") @db.Date
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  work       Work                @relation(fields: [workId], references: [id], onDelete: Restrict)
+  credits    RecordingArtist[]
+  contents   ProviderContent[]
+  provenance CatalogProvenance[]
+
+  @@index([workId])
+  @@map("recordings")
+}
+
+model Artist {
+  id          String     @id @default(uuid()) @db.Uuid
+  name        String
+  artistType  ArtistType @map("artist_type")
+  description String?
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  workCredits      WorkArtist[]
+  recordingCredits RecordingArtist[]
+  provenance       CatalogProvenance[]
+
+  @@map("artists")
+}
+
+// Role is intentionally Text, with a controlled list validated by the backend.
+// Composite keys allow one artist to hold distinct roles on the same Work/Recording.
+model WorkArtist {
+  workId             String             @map("work_id") @db.Uuid
+  artistId           String             @map("artist_id") @db.Uuid
+  role               String
+  metadataSourceId   String?            @map("metadata_source_id") @db.Uuid
+  verificationStatus VerificationStatus @default(unverified) @map("verification_status")
+
+  work           Work            @relation(fields: [workId], references: [id], onDelete: Cascade)
+  artist         Artist          @relation(fields: [artistId], references: [id], onDelete: Restrict)
+  metadataSource MetadataSource? @relation(fields: [metadataSourceId], references: [id], onDelete: Restrict)
+
+  @@id([workId, artistId, role])
+  @@index([artistId])
+  @@map("work_artists")
+}
+
+model RecordingArtist {
+  recordingId        String             @map("recording_id") @db.Uuid
+  artistId           String             @map("artist_id") @db.Uuid
+  role               String
+  metadataSourceId   String?            @map("metadata_source_id") @db.Uuid
+  verificationStatus VerificationStatus @default(unverified) @map("verification_status")
+
+  recording      Recording       @relation(fields: [recordingId], references: [id], onDelete: Cascade)
+  artist         Artist          @relation(fields: [artistId], references: [id], onDelete: Restrict)
+  metadataSource MetadataSource? @relation(fields: [metadataSourceId], references: [id], onDelete: Restrict)
+
+  @@id([recordingId, artistId, role])
+  @@index([artistId])
+  @@map("recording_artists")
+}
+
+model ProviderContent {
+  id                 String           @id @default(uuid()) @db.Uuid
+  provider           String
+  externalContentId  String           @map("external_content_id")
+  recordingId        String?          @map("recording_id") @db.Uuid
+  contentTitle       String?          @map("content_title")
+  contentUrl         String?          @map("content_url")
+  channelName        String?          @map("channel_name")
+  channelUrl         String?          @map("channel_url")
+  contentKind        ContentKind      @default(unknown) @map("content_kind")
+  resolutionStatus   ResolutionStatus @default(unresolved) @map("resolution_status")
+  metadataSourceId   String?          @map("metadata_source_id") @db.Uuid
+  reviewStatus       ReviewStatus?    @map("review_status")
+  reviewedAt         DateTime?        @map("reviewed_at") @db.Timestamptz(3)
+  reviewAfter        DateTime?        @map("review_after") @db.Timestamptz(3)
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  // Before deleting a Recording, explicitly unlink content and change its
+  // resolution/review state in a single transaction; SET NULL alone is insufficient.
+  recording      Recording?     @relation(fields: [recordingId], references: [id], onDelete: SetNull)
+  metadataSource MetadataSource? @relation(fields: [metadataSourceId], references: [id], onDelete: Restrict)
+
+  @@unique([provider, externalContentId])
+  @@index([recordingId])
+  @@map("provider_contents")
+}
+
+// Current provenance — provisional R-04 / DB-50.
+model MetadataSource {
+  id         String     @id @default(uuid()) @db.Uuid
+  sourceType SourceType @map("source_type")
+  sourceName String?    @map("source_name")
+  sourceUrl  String?    @map("source_url")
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  workCredits      WorkArtist[]
+  recordingCredits RecordingArtist[]
+  contents         ProviderContent[]
+  provenance       CatalogProvenance[]
+
+  @@map("metadata_sources")
+}
+
+model CatalogProvenance {
+  id                 String             @id @default(uuid()) @db.Uuid
+  workId             String?            @map("work_id") @db.Uuid
+  recordingId        String?            @map("recording_id") @db.Uuid
+  artistId           String?            @map("artist_id") @db.Uuid
+  fieldName          String             @map("field_name")
+  metadataSourceId   String             @map("metadata_source_id") @db.Uuid
+  verificationStatus VerificationStatus @map("verification_status")
+  recordedAt         DateTime           @default(now()) @map("recorded_at") @db.Timestamptz(3)
+  evidenceNote       String?            @map("evidence_note")
+
+  work           Work?          @relation(fields: [workId], references: [id], onDelete: Cascade)
+  recording      Recording?     @relation(fields: [recordingId], references: [id], onDelete: Cascade)
+  artist         Artist?        @relation(fields: [artistId], references: [id], onDelete: Restrict)
+  metadataSource MetadataSource @relation(fields: [metadataSourceId], references: [id], onDelete: Restrict)
+
+  // Task 2.4: custom SQL CHECK must enforce exactly one non-NULL target.
+  // Add SQL UNIQUE constraints on (work_id, field_name),
+  // (recording_id, field_name), (artist_id, field_name).
+  // PostgreSQL default NULL-distinct semantics allow unrelated target rows.
+  // Do not rely on Prisma compound unique selectors with nullable fields.
+  @@map("catalog_provenance")
+}
+
+// Shared Job Runner: only Import subtype is implemented in M1.
+// Service and DB enforcement must reject feature_extraction/analysis jobs
+// until their corresponding subtype is implemented in a later milestone.
+model Job {
+  id           String           @id @default(uuid()) @db.Uuid
+  type         JobType
+  status       JobStatus        @default(pending)
+  resultStatus JobResultStatus? @map("result_status")
+  retryOfJobId String?          @map("retry_of_job_id") @db.Uuid
+  errorCode    String?          @map("error_code")
+  errorMessage String?          @map("error_message")
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  startedAt    DateTime?        @map("started_at") @db.Timestamptz(3)
+  finishedAt   DateTime?        @map("finished_at") @db.Timestamptz(3)
+  heartbeatAt  DateTime?        @map("heartbeat_at") @db.Timestamptz(3)
+
+  retryOfJob Job?       @relation("JobRetries", fields: [retryOfJobId], references: [id], onDelete: Restrict)
+  retries    Job[]      @relation("JobRetries")
+  importJob  ImportJob?
+
+  // Exactly-one subtype and retry integrity require additional enforcement.
+  @@index([status, createdAt])
+  @@map("jobs")
+}
+
+model ImportJob {
+  jobId            String @id @map("job_id") @db.Uuid
+  source           String
+  fileName         String? @map("file_name")
+  fileHash         String? @map("file_hash")
+  fileSizeBytes    BigInt? @map("file_size_bytes")
+  storageProvider  String? @map("storage_provider")
+  fileReference    String? @map("file_reference")
+  totalRecords     Int?    @map("total_records")
+  processedCount   Int     @default(0) @map("processed_count")
+  importedCount    Int     @default(0) @map("imported_count")
+  duplicateCount   Int     @default(0) @map("duplicate_count")
+  skippedCount     Int     @default(0) @map("skipped_count")
+  failedCount      Int     @default(0) @map("failed_count")
+  resolvedCount    Int     @default(0) @map("resolved_count")
+  unresolvedCount  Int     @default(0) @map("unresolved_count")
+  ambiguousCount   Int     @default(0) @map("ambiguous_count")
+  errorSummary     Json?   @map("error_summary") @db.JsonB
+
+  job Job @relation(fields: [jobId], references: [id], onDelete: Restrict)
+
+  // Counters and their equations require SQL CHECK constraints;
+  // updating counters with committed events belongs to M2.
+  @@map("import_jobs")
+}
+
+model DataState {
+  // Fixed key 1; custom CHECK + initialization and deletion protection required.
+  id          Int      @id @default(1) @db.SmallInt
+  dataVersion Int      @default(0) @map("data_version")
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("data_state")
+}
+
+// Other M1 gates (Task 2.4/2.5):
+// - Non-blank names/codes, positive duration, mapping consistency and review metadata.
+// - Verification evidence, provenance uniqueness/XOR, source/value atomicity.
+// - Job subtype, lifecycle, retry parent type, no self/cycles, claim/recovery.
+// - data_state non-negative, atomic update with relevant data, protected singleton.
+// - UUID and @updatedAt are Prisma-managed here; any raw SQL path must handle these
+//   explicitly. DB-side defaults are intentionally not finalized in this draft.
+// - No personal listening data, real credentials or production import schema included.
