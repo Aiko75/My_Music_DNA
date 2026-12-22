@@ -1,60 +1,48 @@
 # My Music DNA — M1 Foundation
 
-**Database và Backend Foundation đã kiểm chứng trên Windows.** Migration đã áp dụng trên dev, test và replay. Cả 28 ca database và 12 ca API đạt. Task 4 chờ Nhân review foundation.
+FastAPI là backend nghiệp vụ chính trên Windows. PostgreSQL và Prisma Migrate quản lý schema M1. Lát cắt Work–Recording của Task 4 đã kiểm chứng với fixture tổng hợp. Xem [checkpoint M1](docs/M1-CHECKPOINT.md) trước khi chuyển task.
 
-Đọc `AGENTS.md` và [checkpoint M1](docs/M1-CHECKPOINT.md) để biết điểm dừng và cách bật PostgreSQL.
+## Thiết lập local
 
-## Cấu trúc
+Từ thư mục gốc, dùng CPython 3.14 qua uv và Node cho công cụ Prisma.
 
-- apps/api/src/app.ts: tạo Express Application; JSON parser giới hạn 100kb, GET / smoke test, 404 và error handler.
-- apps/api/src/shared/validate-input.ts: runtime validation bằng Zod; shared/app-error.ts: mã lỗi và thông báo công khai.
-- apps/api/tests/foundation.test.ts: 12 test độc lập với DB, đã chạy đạt tại Task 3.6.
-- apps/api/src/shared/logger.ts, middleware/request-logger.ts: JSON log mức debug/info/warn/error, request ID do server tạo và route template. Không log raw URL, query, body, headers, credential hay raw error.
-- apps/api/src/health/routes.ts: /health/live và /health/ready (SELECT 1 qua Prisma khi chạy server; nếu thiếu/không kết nối DB trả 503).
-- apps/api/src/server.ts: đọc cấu hình, thử kết nối DB, mở HTTP Server local, đóng HTTP/DB khi dừng.
-- apps/api/src/config/env.ts: nạp .env từ thư mục root và validate cấu hình lúc startup.
-- apps/api/src/database/client.ts: khởi tạo Prisma 7 với adapter-pg một lần cho API process.
-- prisma.config.ts: cấu hình CLI migration, tách connection URL migration và runtime.
-- database/prisma/schema.prisma: 11 model M1 từ Task 2.3; chỉ bổ sung tùy chọn ESM/đuôi import cho tsx.
-- database/preparation/m1-constraints.sql: SQL nháp Task 2.4. **Không phải migration đã áp dụng.**
-- tests/fixtures/m1-fixtures.sql, docs/m1-database-test-plan.md: dữ liệu và test plan đã dùng trong Task 2.6.
+~~~powershell
+uv sync --project apps/api --locked
+npm.cmd ci
+npm.cmd run db:generate
+npm.cmd run test:api
+npm.cmd run dev:api
+~~~
 
-## Môi trường Windows đã kiểm chứng
+Cần bật PostgreSQL 18.7 trên 127.0.0.1:5433 và chuẩn bị .env local theo .env.example trước khi generate hoặc chạy API. API mặc định chỉ nghe trên 127.0.0.1:3001. Không commit .env, .venv hay Prisma Client sinh tự động.
 
-1. Tại thư mục gốc, kiểm tra `node -v` và `npm.cmd -v`. Phiên bản đã thử là Node 24.24.0 x64 và npm 11.21.3. NVM for Windows dùng chung phiên bản đang chọn giữa các dự án.
-2. Khi cần cài lại, chạy `npm.cmd ci` từ root. Lệnh này thay thế node_modules theo package-lock.json. Dùng `npm.cmd ls --depth=0 --workspaces --include-workspace-root` để xem các gói. Giữ override Effect 3.22.1 cho @prisma/config 7.10.1 và rà soát lại khi nâng Prisma.
+## Backend
 
-PostgreSQL 18.7 chỉ nghe tại 127.0.0.1:5433, khởi động thủ công. pgAdmin 4 Desktop 9.20 dùng hồ sơ quản trị riêng của tài khoản Windows.
+- apps/api/src/ là mã nguồn FastAPI. main.py tạo ứng dụng, quản lý vòng đời engine và kiểm tra kết nối khi khởi động.
+- apps/api/src/config.py dùng Pydantic Settings, chỉ chấp nhận role runtime và database dev/test local.
+- apps/api/src/database.py dùng SQLAlchemy sync và psycopg. Endpoint bình thường chạy trong thread pool của FastAPI. Kết nối được hoàn trả cho pool sau mỗi probe.
+- apps/api/src/http.py giới hạn body ở 100 KiB, tạo request ID và chỉ log trường cho phép. Không log raw URL, query, body, token hoặc lỗi database.
+- apps/api/src/catalog/ chứa DTO, truy vấn, route và service Work–Recording. manual_import/routes.py là adapter tạo Work/Recording. Các route nghiệp vụ có prefix /api/v1 và xem được ở /docs.
+- apps/api/generated/prisma/ chứa Prisma Client sinh cho runner kiểm thử DB, nằm ngoài mã nguồn và được Git bỏ qua.
+- GET /health/live báo tiến trình còn phản hồi. GET /health/ready thực hiện SELECT 1 và trả 503 khi DB không sẵn sàng hoặc đang có probe khác. SELECT 1 chỉ kiểm tra khả năng truy vấn cơ bản. GET / là endpoint smoke test.
 
-## Database Foundation
+## Database và kiểm thử
 
-- `prisma.config.ts` dùng tài khoản migrator, kiểm tra đích local và giữ shadow riêng. Backend đọc `DATABASE_URL` với tài khoản runtime. `.env.example` mô tả các biến cần khai báo, còn `.env` thật được Git bỏ qua.
-- Migration `0001_m1_foundation` chứa DDL Prisma và SQL bổ sung. Giữ nguyên file migration đã áp dụng. Review SQL của mỗi migration mới để giữ các constraint và trigger bổ sung.
-- Áp dụng quyền runtime bằng `database/preparation/m1-runtime-grants.sql` sau khi schema tồn tại. Quyền áp dụng riêng theo database. Runtime không đọc được lịch sử migration hay TRUNCATE dữ liệu.
-- [Test plan](docs/m1-database-test-plan.md) và [checkpoint](docs/M1-CHECKPOINT.md) ghi bằng chứng kiểm thử và cách chạy lại. Chỉ dùng fixture tổng hợp trên database test riêng.
+- database/prisma/schema.prisma mô tả 11 model. Migration 0001_m1_foundation chứa DDL và Custom SQL. Giữ nguyên migration đã áp dụng. Mọi thay đổi schema đi qua Prisma Migrate.
+- prisma.config.ts dùng role migrator và shadow riêng. Backend đọc DATABASE_URL bằng role runtime. Áp dụng quyền runtime theo database qua database/preparation/m1-runtime-grants.sql khi thiết lập môi trường.
+- npm run test:api chạy pytest. Task 3.7 đã kiểm thử thêm Uvicorn native, gồm ngắt và khôi phục đường TCP riêng tới DB test.
+- Chạy `npm run test:api` với `MMD_TEST_DB=1` để bật tích hợp Task 4 trên music_dna_m1_test. Test API và mapping thông thường rollback. Chỉ bật thêm `MMD_TEST_COMMITS=1` khi muốn chạy INT-03, vì ca này để lại hai Work tổng hợp có tiền tố MMD INT03 và tăng version của DB test đúng hai lần.
+- tests/m1-database-verification.ts dùng Prisma Client sinh từ schema, độc lập với runtime HTTP. Cách chạy fixture và kiểm chứng lại nằm trong [test plan](docs/m1-database-test-plan.md).
 
-## Quyết định và giới hạn kỹ thuật
+## Giới hạn Task 4
 
-- Root .env dùng chung cho các tiến trình local song migration URL và runtime URL tách biệt.
-- Runtime connection timeout 5 giây là giá trị khởi tạo thử nghiệm, không phải SLA.
-- Prisma client sinh TypeScript ESM; dùng importFileExtension=ts và allowImportingTsExtensions trong chế độ noEmit/tsx. Build sản xuất phải được thiết kế lại/kiểm chứng khi cần.
-- SELECT 1 chỉ chứng minh truy vấn DB cơ bản, không chứng minh migration/schema đúng hoặc DB readiness liên tục.
-- Một Prisma Client mỗi API process; khi có Job Runner riêng cần quản lý pool và tổng kết nối cụ thể.
-- Basic shutdown chưa xử lý giới hạn thời gian drain, active Job, fencing hoặc recovery; các phần đó sẽ được làm đúng gate tại M1.
-- Đã chuẩn bị JSON parser và validation helper. Chưa có request-level DB access cho nghiệp vụ, business CRUD, endpoint validation contract chính thức, CORS, auth hoặc Job Runner.
-- Error body nháp: { error: { code, message } }, dùng allowlist thông báo công khai; không echo raw body/error/secret. Request ID bổ sung trong error.requestId và X-Request-Id. Logger ghi thông tin đã chọn, không ghi raw error.
-- Zod 4 và kích thước JSON 100kb là đề xuất cần xác minh. Giới hạn này không áp dụng thay cho chiến lược upload file Takeout sau này.
-- Khi có dependencies có thể chạy npm run test:api ngay cả khi PostgreSQL chưa chạy; tests không import server.ts hay generated Prisma Client. Typecheck toàn bộ project vẫn cần generate Prisma client trước.
+- Manual Import tạo Work hoặc Recording và gắn credit cho Artist có sẵn. Catalog đọc và sửa metadata. PATCH bỏ qua field không gửi, còn null xóa metadata tùy chọn và provenance tương ứng.
+- Work dò ứng viên bằng title không phân biệt hoa thường. Recording dò title và version_label trong cùng Work. Xác nhận distinct tạo ID riêng. Vai trò tạo credit hiện dùng composer, lyricist, arranger cho Work và main_artist cho Recording.
+- Ghi Catalog lấy khóa dòng data_state trước khi thao tác để bảo vệ quyết định identity và version. Khóa tuần tự hóa ghi trên môi trường M1. Metadata, provenance, credits, mapping và version cùng transaction.
+- Resolve/unlink chỉ ở service. Resolve explicit có thể đổi unknown thành single_recording, từ chối collection/non_music và từ chối ghi đè mapping. Chưa có API xóa hoặc mapping công khai.
 
-## Logging & health (Task 3.5)
+## Task 5 — Runner và integrity
 
-- LOG_LEVEL=info mặc định; có thể đặt debug, info, warn, error. JSON log một dòng/sự kiện, timestamp UTC, mức, event, request ID, status, duration và route template nếu phù hợp. Không lưu raw request/URL, query, secret, dữ liệu nghe, raw DB error hoặc stack. Chưa tích hợp hệ thống lưu/log rotation; Job ID và Job report tách biệt sẽ bổ sung khi triển khai Runner.
-- Request ID mới sinh tại server; header X-Request-Id để nối phản hồi và log. Error JSON thêm error.requestId khi có. Không sử dụng ID này như xác thực.
-- GET http://127.0.0.1:3001/health/live: HTTP 200 nếu Express phản hồi được. Không truy vấn DB.
-- GET http://127.0.0.1:3001/health/ready: HTTP 200 nếu SELECT 1 hoàn thành; HTTP 503 nếu DB không khả dụng hoặc check quá 2 giây. Timeout là đề xuất; không coi là SLA. Check chia sẻ một query đang chạy, timeout chỉ giới hạn thời gian phản hồi, không hủy query bên DB.
-- Nếu DB sai lúc startup, API fail fast như Task 3.3, nên cả hai URL chưa phục vụ; nếu DB mất sau khi startup, live vẫn có thể 200 và ready trả 503.
-- Readiness hiện tại chỉ kiểm tra HTTP + DB cơ bản, không chứng minh migration, auth, Job Runner, tích hợp hoàn chỉnh. Nâng cấp khi cần. Không dùng Kubernetes ở M1.
-- npm run test:api: 12 test tự động đã soạn, chưa thực thi với dependencies thật. Test readiness dùng hàm DB giả lập, không chứng minh PostgreSQL thật sẵn sàng.
-- Task 3.6 trên Windows: chạy typecheck/test, startup, GET root/live/ready, thử DB mất kết nối sau startup, xác nhận log không lộ secret, request ID trùng với error response, dừng server; ghi kết quả.
-
-Kiểm chứng Task 3.6 trên Windows: `npm run typecheck` và `npm run test:api` đạt. Smoke test dùng PostgreSQL test qua proxy localhost. Khi ngắt riêng đường kết nối này, readiness trả 503, liveness giữ 200. Readiness phục hồi về 200 khi nối lại. Xem giới hạn và kết quả lỗi khởi động trong checkpoint.
+- `uv run --directory apps/api --locked --no-sync python -m src.jobs` thử xử lý tối đa một Job tổng hợp. Runner chỉ nhận nguồn `m1_synthetic_runner`, dùng advisory lock cấp session và chưa đọc Takeout.
+- `uv run --directory apps/api --locked --no-sync python -m src.jobs.audit` kiểm tra Job bằng transaction chỉ đọc. Mã thoát 0 khi sạch, 1 khi có finding và 2 nếu audit không chạy được. Báo cáo chỉ chứa mã lỗi và Job ID.
+- `MMD_TEST_DB=1` bật các ca PostgreSQL test. Bật thêm `MMD_TEST_RUNNER_COMMITS=1` để chạy INT-05 và INT-08 có commit Job giả lập. Xem [kế hoạch Task 5](docs/m1-task-5-plan.md) để biết bằng chứng và giới hạn.

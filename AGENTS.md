@@ -10,11 +10,12 @@
 - Checkpoint & Resume (trial): ghi trạng thái, blocker, file thay đổi, test evidence, bước tiếp theo; không cần hoàn thành task đang dở trước khi quay lại gỡ blocker ưu tiên. Không tích lũy nhiều code chưa kiểm chứng.
 
 ## Ranh giới kỹ thuật và an toàn
-- Monorepo npm Workspaces, TypeScript/Express Modular Monolith feature-first, PostgreSQL/Prisma ORM-first; SQL có tham số/custom migration khi cần. Python analytics tách runtime, chỉ Backend sở hữu truy cập DB nghiệp vụ.
+- Theo phê duyệt 22/12/2026, backend nghiệp vụ chuyển sang FastAPI Modular Monolith feature-first, Python/SQLAlchemy/psycopg và Pydantic. PostgreSQL và Prisma Migrate giữ nguyên trong M1. Chỉ Backend sở hữu truy cập DB nghiệp vụ. Frontend dùng Next.js + TypeScript khi đến phạm vi đã duyệt.
+- Express là mốc đối chiếu trong Task 3.7. Sau cutover chỉ vận hành FastAPI làm backend nghiệp vụ. Không dùng SQLAlchemy create_all hoặc Alembic để đổi schema trong M1.
 - M1 chỉ foundation 11 thực thể logic, API cơ sở, integrity/runner/backup theo roadmap. Không tự triển khai importer thật, Classification, History, Preference, Analytics, Player, Recommendation, frontend hoàn chỉnh hoặc deployment sớm.
 - Chỉ sử dụng dữ liệu giả lập, DB local cô lập. Không truy cập/đưa raw Takeout, lịch sử nghe, secret vào Git, log, request, hay agent context nếu không cần thiết. Không in nội dung .env/connection URL. Migration role tách runtime role. Không mở API ra mạng.
 - Không reset/drop dữ liệu hiện hữu, thay đổi cấu hình toàn máy, tạo tài khoản/role có quyền cao, commit/push, publish hay deploy khi chưa được Nhân xác nhận riêng. Không tự lách check/constraint để test pass.
 - Khi kết thúc một task, báo phần đã làm, kết quả kiểm chứng, giới hạn và checkpoint; chờ Nhân đồng ý trước khi mở task kế tiếp.
 
 ## Bắt đầu
-Task hiện tại là **Task 1 — Local Setup / preflight**, đọc checkpoint rồi kiểm tra read-only trước. Task 2.6 và 3.6 đứng sau; Task 4 chưa bắt đầu.
+Điểm dừng hiện tại là **cuối Task 5 — Integrity & Job Runner**. Đọc checkpoint trước khi tiếp tục. Task 6 chờ Nhân đồng ý.

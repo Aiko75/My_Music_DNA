@@ -1,6 +1,6 @@
 # M1 — Bàn giao Tablet → Laptop / Codex Local
 **Ngày:** 21/12/2026
-**Trạng thái:** M0 Accepted. M1 đang thực hiện. Task 1, 2.6 và 3.6 Verified. Task 4 đang chuẩn bị, chờ chốt vai trò FastAPI.
+**Trạng thái:** M0 Accepted. M1 đang thực hiện. Task 5 Verified. Nhân yêu cầu tạm dừng trước Task 6.
 **Owner:** Nhân. Chat 03 Backend Development điều phối kỹ thuật; HQ nghiệm thu milestone.
 **Nền tảng:** Codex Local là coding agent chính; Antigravity tùy chọn. Một repository.
 
@@ -12,12 +12,67 @@
 | 2.6 Database Verification | Verified | Migration dev/test/replay, generate và 28/28 DB tests đạt. INT-01–08 để sau |
 | 3.1–3.5 Express Foundation | Complete | App, config, logger, error handler và health routes đã được kiểm tra ở Task 3.6 |
 | 3.6 Backend Verification | Verified | Typecheck, 12/12 test và smoke test PostgreSQL local đạt |
-| 4 Core Business Logic & API | Planning | Đề xuất FastAPI làm backend chính. Chờ duyệt phạm vi chuyển đổi baseline |
-| 5 Integrity & Job Runner | Not started | Giữ scope nền tảng M1 |
+| 3.7 Backend Transition | Verified | 11 test FastAPI, smoke Uvicorn Windows và runner Prisma chỉ đọc đạt |
+| 4 Core Business Logic & API | Verified | Work–Recording lifecycle và INT-01/02/03/07 phần Catalog đạt |
+| 5 Integrity & Job Runner | Verified | INT-04/05/08 và phần Job/report của INT-07 đạt |
 | 6 Privacy, Reliability & Backup | Not started | Gate trước dữ liệu thật |
 | 7 Integration & HQ Handoff | Not started | HQ nghiệm thu M1 sau kiểm chứng |
 
 Đã có dependencies, lockfile, Prisma Client sinh từ schema và .env local được Git ignore.
+
+### Laptop — Task 5.3 Final Checkpoint
+
+- Đã thêm audit Job chỉ đọc tại `apps/api/src/jobs/audit.py` và INT-08/audit tests tại `apps/api/tests/test_job_integrity.py`. Một lần đo HTTP localhost khi Job còn running cho root/live/ready đều 200, lần lượt 2.89/2.42/2.94 ms.
+- Ba ca 5.3 đạt. Hồi quy cuối: 34 pass, 5 skip do tắt ca commit. Audit CLI dev/test đều 0 finding. DataState dev/test vẫn 0/4. INT-08 để lại một Job tổng hợp completed, nâng tổng số Job tổng hợp test lên 6 terminal. Không sửa schema, migration, quyền DB hay dữ liệu dev.
+- Dừng tại đây theo yêu cầu. Khi Nhân mở Task 6, review kế hoạch backup/restore và cách ngăn runner cũ ghi sau restore trước khi chạy thử trên DB cô lập. Task 7 còn regression và Milestone Understanding Review sau M1. Chưa commit/push.
+
+### Laptop — Task 5.2 Verified
+
+- Đã thêm runner one-shot. Advisory lock cấp session trên kết nối NullPool riêng giữ quyền xử lý một Job import nặng. Claim, heartbeat, finish và recovery có transaction ngắn. Attempt mất kết nối bị từ chối trước khi ghi qua kết nối khác. Chưa tự động retry.
+- INT-05 đạt 3/3 ca trên PostgreSQL test. Kiểm tra hai kết nối runner, mất kết nối vật lý, từ chối kết quả đến muộn, heartbeat mới/quá hạn, retry ID mới và lọc lỗi handler. Đã dùng timestamp fixture có chủ đích để mô phỏng quá hạn, không cần chờ 30 giây trong test.
+- Test commit 5 Job tổng hợp ở trạng thái cuối, không reset hoặc drop. Catalog version dev/test giữ 0/4. Job google_takeout fixture vẫn pending. Hồi quy 32 pass, 4 skip theo cờ opt-in. Migration và quyền DB giữ nguyên.
+- Mốc review: `apps/api/src/jobs/runner.py` và `apps/api/tests/test_job_runner.py`. Đợt 5.3 sẽ chạy INT-08 và integrity audit chỉ đọc. Chưa commit/push hoặc mở API Job.
+
+### Laptop — Task 5.1 Verified
+
+- Nhân đã duyệt [phương án Task 5](m1-task-5-plan.md). Đợt này chỉ thêm service nội bộ và DTO cho Job giả lập. Không mở API hoặc chạy tiến trình runner.
+- Pytest với PostgreSQL test bằng runtime role đạt 32 ca, bỏ qua INT-03 có commit. Các ca mới xác minh lifecycle/retry, khóa sửa report cuối tại service, rollback, DTO an toàn và DataState giữ nguyên. Test buộc kiểm tra constraint deferred bên trong transaction thử nghiệm rồi rollback, không để lại Job.
+- Review `apps/api/src/jobs/service.py`, `schemas.py` và `apps/api/tests/test_job_lifecycle.py`. Bước 5.2 sẽ dùng advisory lock cấp session và test với hai kết nối độc lập. Chưa chạy INT-05 hoặc INT-08. Không sửa migration, schema, quyền DB, commit hoặc push.
+
+### Laptop — Task 5 Preparation
+
+- Nhân đã review Task 4 và bố cục backend trong apps/api/src. Đã rà constraint Job/ImportJob, quyền runtime và INT-04/05/08 cùng phần Job của INT-07. PostgreSQL local báo accepting connections.
+- [Phương án Task 5](m1-task-5-plan.md) đề xuất runner riêng, advisory lock cấp session và handler fixture, chưa có importer thật. Hai Job fixture hiện có dùng nguồn google_takeout. Runner cần bộ lọc dành riêng cho Job tổng hợp của Task 5.
+- Nhân đã duyệt cơ chế lock/recovery và dùng service nội bộ. Bằng chứng gần nhất ở mục 5.1 Verified.
+
+### Laptop — Task 4 Verified
+
+- Sau review của Nhân, đổi tên package FastAPI thành `apps/api/src/`, dọn thư mục trống từ Express, tách Prisma Client sinh tự động sang `apps/api/generated/prisma/`. Chỉ đổi đường dẫn output của Prisma, không sửa model hay migration. Lệnh dev, imports của test và README đã theo vị trí mới.
+- Review cấu trúc: generate đạt, pytest trên PostgreSQL test đạt 18 ca, bỏ qua INT-03 có commit để giữ dữ liệu test. Runner `--verify-existing` chỉ đọc đạt. Nhân đã đọc package FastAPI và nắm luồng chung, chưa tự đánh giá là hiểu hết chi tiết.
+
+- Phạm vi theo bàn giao Chat 03. 8 route Work–Recording dưới /api/v1. Manual adapter gọi Catalog Service. Pydantic DTO, phân trang ổn định, tìm title theo chuỗi literal. PATCH phân biệt field vắng và null. Có xác nhận distinct, sử dụng Artist có sẵn và không hỗ trợ merge/reparent/delete.
+- Những quy tắc triển khai trong phạm vi M1: ứng viên Work theo title, Recording theo title + version_label trong cùng Work, không phân biệt hoa thường. Role tạo credit giới hạn theo fixture và test plan. Review auto-resolve chỉ áp dụng cho trạng thái khởi tạo của luồng manual, kèm evidence manual, không có lịch review, và không có Recording trước đó.
+- Quyền runtime hiện có đủ cho transaction. Khóa singleton data_state trước ghi để tuần tự hóa các mutation Catalog M1. Tăng version bằng SQL đúng một lần nếu có thay đổi. Tạo/thay metadata ghi current provenance manual/unverified, xóa metadata thì xóa evidence. Resolve/unlink dùng evidence mapping của provider_contents. Không đổi DB-50/R-04 Provisional hoặc migration.
+- `MMD_TEST_DB=1 MMD_TEST_COMMITS=1` với pytest đạt 19/19 trên Windows. INT-01, INT-02, INT-03 và phần Catalog của INT-07 có bằng chứng. INT-03 commit hai Work tổng hợp riêng trên test DB, các ca khác rollback. Runner chỉ đọc chấp nhận version test từ 2 trở lên sau các lần tăng tổng hợp. DB dev và replay không bị thay đổi. Readiness/HTTP smoke native của FastAPI từ Task 3.7 vẫn là bằng chứng riêng.
+- Task 5: INT-04, INT-05, INT-08 và phần Job/report của INT-07. Task 6: INT-06. Task 7: regression và chạy lại INT-01–08. Hết M1 chuẩn bị Milestone Understanding Review dựa trên codebase. Không bắt đầu Task 5, commit hoặc push.
+
+### Laptop — Task 3.7 đợt 3 Verified
+
+- 3.7.5: `npm run test:api` chuyển sang pytest, 11/11 đạt sau cutover. Các ca bao gồm validation, 400/404/413/500, request ID, log privacy, readiness/liveness, guard cấu hình và chống chạy nhiều probe DB.
+- Uvicorn native chạy trên localhost, với test DB và role runtime. Smoke xác nhận root/ready 200, lỗi cấu hình, sai mật khẩu, trùng cổng và DB mất lúc khởi động đều thất bại đúng dự kiến. Ngắt proxy TCP riêng sau startup cho ready 503 và live 200, nối lại cho ready 200. Ctrl+Break hoàn tất shutdown và đóng HTTP port. Windows trả mã 3 sau khi Uvicorn xử lý tín hiệu, không coi mã này riêng lẻ là lỗi shutdown.
+- 3.7.6: `npm run dev:api` trỏ vào FastAPI. Đã bỏ mã nguồn thực thi Express và dependency không còn dùng trong worktree. Commit `f8374ec` giữ mốc Express. Python package, uv.lock và kiểm thử FastAPI nằm tại apps/api.
+- Runner DB import Prisma Client sinh từ schema trực tiếp. Chế độ --verify-existing chỉ đọc, đã so catalog test/replay, version 2/0 và quan hệ Work–Recording bằng runtime. 28/28 là kết quả Task 2.6, chưa chạy lại toàn bộ trên fixture mới. Migration, schema và quyền DB giữ nguyên.
+- Giới hạn còn lại: readiness chỉ dùng SELECT 1, trả 503 nếu đã có probe đang chạy. Timeout SQL/pool/kết nối riêng, chưa coi là SLA đầu cuối. Mới map Work và Recording để kiểm tra đọc, chưa thêm CRUD hay quy tắc ghi dữ liệu.
+- Chờ Nhân/HQ quyết định phạm vi Task 4, contract API và ranh giới transaction/version/provenance. Không bắt đầu Task 4, commit hoặc push.
+
+### Laptop — Task 3.7 đợt 2 Implemented
+
+- 22/12/2026, Nhân duyệt FastAPI/Python, SQLAlchemy/psycopg và Pydantic. Giữ Modular Monolith, PostgreSQL, Prisma Migrate và phạm vi M1. Frontend tiếp tục Next.js + TypeScript theo phạm vi MVP.
+- Checkpoint Git local tách thành Task 2 `34ebca2` và Task 3 `f8374ec`. Prisma client TypeScript nằm trong Task 2 vì runner database import nó. Chưa push và chưa stage các thay đổi đợt 2.
+- 3.7.2: Python 3.14.3 x64, uv.lock và môi trường .venv local. Starlette cảnh báo httpx cũ, đã đổi nhóm dependency test sang httpx2. uv sync và uv lock --check --offline đạt.
+- 3.7.3: SQLAlchemy sync dùng runtime role và giới hạn đích dev/test localhost. Work/Recording map tường minh. Smoke test đọc metadata cột, nullable, enum và đọc Work với hai Recording từ fixture thật bằng runtime. Không chạy schema DDL.
+- 3.7.4: FastAPI có root, live/ready, kiểm tra kết nối lúc startup, quản lý engine theo lifespan, lỗi JSON an toàn, request ID, log allowlist và giới hạn body. Smoke qua TestClient đạt, gồm lỗi validation, 404 và 413. Kiểm tra enum dùng schema, tên và labels riêng vì metadata phản chiếu có thể bỏ tiền tố public.
+- Readiness đồng thời trả 503 khi có probe đang chạy. Pool, kết nối và câu SQL có timeout riêng. Chưa xác nhận thời gian HTTP đầu cuối hay phục hồi sau mất mạng trên FastAPI. Đợt 3 sẽ kiểm tra server native, failure/recovery, regression của Express contract, database runner độc lập và review cutover. Express vẫn ở checkpoint để đối chiếu.
 
 ### Laptop — Task 3.6 Verified và review foundation
 
@@ -116,13 +171,13 @@ Các file Project chính thức được duyệt nằm ngoài repo (ChatGPT Proj
 
 ## 2. Phạm vi đã duyệt và đề xuất chuẩn bị
 - Windows, local/native development; Docker không bắt buộc.
-- Baseline đã kiểm chứng dùng npm Workspaces, TypeScript/Express theo nghiệp vụ và PostgreSQL/Prisma. Nhân đã chốt dùng FastAPI trong dự án khi mở Task 4. Vai trò cụ thể và tác động lên baseline đang chờ xác nhận. Hosting để sau.
+- Baseline 22/12/2026 chọn FastAPI làm backend nghiệp vụ chính khi hoàn tất Task 3.7. Express được giữ trong giai đoạn đối chiếu. Prisma Migrate vẫn quản lý schema M1. Hosting để sau.
 - PostgreSQL 18.x / Prisma 7.x / Node 22 hoặc 24 LTS là hướng đã chọn, kiểm tra phiên bản tương thích cụ thể. Express 5, Zod 4, tsx 4, TypeScript 5 là hướng setup đã đề xuất, cần pin sau verify.
 - 11 thực thể logic: works, recordings, artists, work_artists, recording_artists, provider_contents, metadata_sources, catalog_provenance, jobs, import_jobs, data_state. Provenance R-04/DB-50 provisional. UUID, composite key, snake_case DB/camelCase Prisma, Date vs Instant, enum/Text validation đã thảo luận.
 - Không unique Work/Artist name; Provider Content unique provider + external ID; một Recording có nhiều Content; liên kết unresolved giữ được; Work-level preference độc lập history (M2).
 - Custom SQL draft bảo vệ XOR, provenance unique, lifecycle/deferrable subtype, retry mới, import counters và singleton data_state; là phương án chưa kiểm chứng, cần review migration, concurrency/backup gate.
 - Backend draft: app/server tách biệt, env validation, Prisma driver adapter, migration/runtime URL riêng, ổn định error JSON và request ID, log allowlist, localhost, liveness/readiness. Timeout và health check chỉ là đề xuất khởi tạo, không phải SLA.
-- Chỉ dữ liệu fixture, không raw Takeout hay dữ liệu cá nhân. Không thêm tính năng Task 4, M2/M3 hoặc hosting trong lần resume này.
+- Chỉ dùng fixture tổng hợp. Task 4 giới hạn ở Work–Recording đã duyệt. Raw Takeout, dữ liệu cá nhân, M2/M3 và hosting vẫn ngoài phạm vi.
 
 ## 3. Thứ tự resume (mỗi task có checkpoint)
 ### Task 1 — Đã hoàn tất
@@ -135,8 +190,10 @@ Không khởi tạo lại repo. Xem mục 1.6 để bật PostgreSQL thủ công
 - Sửa lỗi quan sát được và review tác động thay đổi baseline với Nhân. Không làm suy yếu constraint để pass.
 
 ### Task 3.6 — Backend
-- Đã kiểm chứng. Xem bằng chứng và review foundation ở mục Task 3.6 Verified. Task 4 chờ Nhân đồng ý.
-- Xác nhận diff, nguyên nhân lỗi/fix, test rerun. Kết thúc bằng review foundation và đề xuất bước tiếp; **chưa triển khai Task 4**.
+- Kết quả Express là mốc lịch sử. FastAPI đã tiếp quản ở Task 3.7.
+
+### Task 4 — Work–Recording
+- Đã kiểm chứng. Review API contract, transaction và test evidence trong mục Task 4 Verified trước khi Nhân mở Task 5.
 
 ## 4. Understanding Progress
 Nhân đã nắm cơ bản JS/CRUD/ORM, migration, schema, fixtures/test case, middleware, runtime validation, error handling, logging và health check. TS mới, cần củng cố khi dùng; Prisma select/include và constraint triggers từng cần giải thích. Các câu hỏi trước đó phần nào bị ảnh hưởng bởi gợi ý tự động của ChatGPT, không đánh giá là đã tự vận dụng độc lập. Không rollback việc học: ôn theo code thực tế, cho Nhân đọc/dự đoán/sửa đoạn nhỏ khi phù hợp.
