@@ -4,7 +4,10 @@ coverage/
 .env
 .env.*
 !.env.example
-apps/api/src/generated/prisma/
+apps/api/generated/prisma/
 data/
 backups/
 *.log
+.venv/
+__pycache__/
+.pytest_cache/

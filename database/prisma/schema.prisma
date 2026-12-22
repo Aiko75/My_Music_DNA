@@ -7,7 +7,7 @@
 
 generator client {
   provider = "prisma-client"
-  output              = "../../apps/api/src/generated/prisma"
+  output              = "../../apps/api/generated/prisma"
   moduleFormat        = "esm"
   importFileExtension = "ts"
 }

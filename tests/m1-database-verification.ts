@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import pg from "pg";
-import { createPrismaClient } from "../apps/api/src/database/client.ts";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../apps/api/generated/prisma/client.ts";
 
 const tables = ["works", "recordings", "artists", "work_artists", "recording_artists",
   "provider_contents", "metadata_sources", "catalog_provenance", "jobs", "import_jobs", "data_state"];
@@ -21,7 +22,9 @@ const replayUrl = scoped("REPLAY_MIGRATOR_URL", "music_dna_m1_replay", "music_dn
 const db = new pg.Client({ connectionString: testUrl });
 const replay = new pg.Client({ connectionString: replayUrl });
 const api = new pg.Client({ connectionString: apiUrl });
-const prisma = createPrismaClient(apiUrl);
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: apiUrl, connectionTimeoutMillis: 5000 }),
+});
 const uuid = (group: number, n: number) => group + "0000000-0000-4000-8000-" + String(n).padStart(12, "0");
 const [w1,w2,r1,a1,a2,c1,c2,c3,c4,c5,s1,j2,j3,missing] =
   [[1,1],[1,2],[2,1],[3,1],[3,2],[4,1],[4,2],[4,3],[4,4],[4,5],[6,1],[7,2],[7,3],[9,9]]
@@ -93,8 +96,21 @@ const changeCatalog = async (c: Connection) => {
   await c.query("UPDATE data_state SET data_version=data_version+1,updated_at=now() WHERE id=1");
 };
 
-try {
-  await Promise.all([db.connect(), replay.connect(), api.connect()]);
+async function verifyExisting() {
+  assert.deepEqual(await structure(db), await structure(replay));
+  const [testState] = await rows(db, "SELECT id,data_version FROM data_state");
+  assert.equal(testState.id, 1);
+  assert.ok(testState.data_version >= 2);
+  assert.deepEqual(await rows(replay, "SELECT id,data_version FROM data_state"), [{ id: 1, data_version: 0 }]);
+  const work = await prisma.work.findUniqueOrThrow({
+    where: { id: uuid(1, 1) },
+    include: { recordings: { orderBy: { id: "asc" } } },
+  });
+  assert.deepEqual(work.recordings.map(({ id }) => id), [uuid(2, 1), uuid(2, 2)]);
+  console.log("PASS read-only checkpoint: catalog, versions, Prisma runtime relationship");
+}
+
+async function verifyFreshOrResume() {
   const expected = await structure(db);
   const version = await scalar(db, "SELECT data_version FROM data_state WHERE id=1");
   const resumeFixture = process.argv.includes("--resume-fixture");
@@ -191,6 +207,12 @@ try {
     await rejected(replay,newJob+"; SET CONSTRAINTS ALL IMMEDIATE","23514");
   });
   console.log(passed.length + "/28 passed");
+}
+
+try {
+  await Promise.all([db.connect(), replay.connect(), api.connect()]);
+  if (process.argv.includes("--verify-existing")) await verifyExisting();
+  else await verifyFreshOrResume();
 } finally {
   await Promise.allSettled([db.end(), replay.end(), api.end(), prisma.$disconnect()]);
 }

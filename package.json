@@ -6,13 +6,12 @@
     "apps/api"
   ],
   "scripts": {
-    "dev:api": "npm run dev -w @music-dna/api",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "dev:api": "uv run --directory apps/api --locked --no-sync python -m src",
     "db:validate": "prisma validate --config prisma.config.ts",
     "db:migrate:prepare": "prisma migrate dev --config prisma.config.ts --name init --create-only",
     "db:migrate": "prisma migrate dev --config prisma.config.ts",
     "db:generate": "prisma generate --config prisma.config.ts",
-    "test:api": "npm run test -w @music-dna/api"
+    "test:api": "uv run --directory apps/api --locked --no-sync python -m pytest -q"
   },
   "type": "module",
   "devDependencies": {
